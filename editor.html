@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editor perluasan · Blueprint Heroes Lore 4</title>
+  <link rel="stylesheet" href="editor.css">
+  <script src="blueprint-i18n.js" defer></script>
+  <script src="editor-data.js" defer></script>
+  <script src="editor-469-scenes.js" defer></script>
+  <script src="editor.js" defer></script>
+</head>
+<body>
+  <header class="page-head">
+    <div>
+      <a id="back" href="index.html#003">← Blueprint</a>
+      <h1>Editor perluasan peta</h1>
+    </div>
+    <div class="actions">
+      <label class="language-picker">Bahasa
+        <select data-language><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ko">한국어</option></select>
+      </label>
+      <button id="open-preview" type="button" title="P" aria-keyshortcuts="P">Pratinjau <kbd>P</kbd></button>
+      <button id="import" type="button">Buka JSON</button>
+      <input id="import-file" type="file" accept=".json,application/json" hidden>
+      <button id="png" type="button">Unduh PNG</button>
+      <button id="json" type="button">Unduh JSON</button>
+      <button id="save" class="primary" type="button" disabled>Simpan rancangan</button>
+      <span id="save-state" class="hint" role="status">Memuat rancangan…</span>
+    </div>
+  </header>
+  <main>
+    <div class="map-settings">
+      <label class="area-field">Area <select id="area"></select></label>
+      <fieldset class="edges">
+        <legend>Tambah tile</legend>
+        <label>Kiri <input id="pad-left" type="number" min="0" step="1" inputmode="numeric"></label>
+        <label>Kanan <input id="pad-right" type="number" min="0" step="1" inputmode="numeric"></label>
+        <label>Atas <input id="pad-top" type="number" min="0" step="1" inputmode="numeric"></label>
+        <label>Bawah <input id="pad-bottom" type="number" min="0" step="1" inputmode="numeric"></label>
+      </fieldset>
+      <label>Perbesaran
+        <select id="zoom"><option value="fit">Sesuaikan</option><option value="1">100%</option><option value="2">200%</option><option value="3">300%</option></select>
+      </label>
+      <label class="check"><input id="grid" type="checkbox" checked> Grid</label>
+      <label class="check"><input id="tile-hatch" type="checkbox"> Arsir tile</label>
+      <label class="check"><input id="tile-routes" type="checkbox" checked> Masuk / keluar <kbd>T</kbd></label>
+      <div class="actions history">
+        <button id="undo" type="button" title="Ctrl+Z">Urungkan</button>
+        <button id="redo" type="button" title="Ctrl+Shift+Z">Ulangi</button>
+      </div>
+    </div>
+    <div class="workbench">
+      <aside class="tools" aria-label="Alat dan aset">
+        <div class="modes" aria-label="Alat">
+          <button data-tool="select" data-key="v" aria-keyshortcuts="V" type="button">Pilih / geser <kbd>V</kbd></button>
+          <button data-tool="pan" data-key="h" aria-keyshortcuts="H" type="button">Geser kanvas <kbd>H</kbd></button>
+          <button data-tool="paint" data-key="b" aria-keyshortcuts="B" type="button">Kuas tile <kbd>B</kbd></button>
+          <button data-tool="stamp" data-key="o" aria-keyshortcuts="O" type="button">Taruh objek <kbd>O</kbd></button>
+          <button data-tool="sample" data-key="i" aria-keyshortcuts="I" type="button">Ambil contoh <kbd>I</kbd></button>
+          <button data-tool="region" data-key="g" aria-keyshortcuts="G" type="button">Tambah bidang <kbd>G</kbd></button>
+          <button data-tool="erase" data-key="e" aria-keyshortcuts="E" type="button">Hapus <kbd>E</kbd></button>
+          <button data-tool="block" data-key="m" aria-keyshortcuts="M" type="button">Blok tile dan objek <kbd>M</kbd></button>
+        </div>
+        <p id="tool-help" class="hint"></p>
+        <div id="block-options" class="region-options" hidden>
+          <button id="copy-block" type="button" title="Ctrl+C">Salin blok</button>
+          <div class="actions">
+            <button id="mirror-block-x" type="button" aria-pressed="false">Cermin kiri–kanan</button>
+            <button id="mirror-block-y" type="button" aria-pressed="false">Cermin atas–bawah</button>
+          </div>
+          <p class="hint">Ctrl+H atau H · cermin kiri–kanan, atas–bawah, lalu normal.</p>
+          <div class="modes">
+            <button id="rotate-block-cursor" type="button" aria-pressed="false" title="R">Putar di kanvas (R)</button>
+            <button id="paste-block" type="button" aria-pressed="false" title="Ctrl+V">Tempel blok</button>
+          </div>
+          <span id="block-info" class="hint" role="status"></span>
+          <label>Rotasi blok
+            <input id="block-rotation" type="range" min="-180" max="180" step="0.1" value="0">
+          </label>
+          <div class="actions rotation-fields">
+            <label>Sudut (°) <input id="block-angle" type="number" step="any" value="0"></label>
+            <button id="reset-rotation" type="button">Reset sudut</button>
+          </div>
+          <canvas id="block-rotation-preview" aria-label="Pratinjau rotasi blok" hidden></canvas>
+        </div>
+        <div id="region-options" class="region-options" hidden>
+          <label>Isi bidang
+            <select id="region-fill"><option value="edge">Ikuti tekstur tepi</option><option value="tile">Tile pilihan</option></select>
+          </label>
+          <button id="sample-region" type="button" aria-pressed="false">Ambil tekstur dari peta</button>
+          <label class="check"><input id="erase-region" type="checkbox">Hapus bidang</label>
+        </div>
+        <label>Sumber aset
+          <select id="catalog"><option value="area">Aset area ini</option><option value="all">Seluruh aset game</option></select>
+        </label>
+        <label>Cari aset <input id="asset-search" type="search" autocomplete="off" placeholder="Nama atau ID"></label>
+        <label id="opacity-field" hidden>Opasitas objek
+          <select id="opacity">
+            <option value="0">100%</option><option value="1">94%</option><option value="2">78%</option>
+            <option value="3">63%</option><option value="4">47%</option><option value="5">31%</option><option value="6">16%</option>
+          </select>
+        </label>
+        <div class="asset-heading">
+          <h2 id="palette-title">Tile area</h2>
+          <label id="bank-field">Set tile <select id="bank"></select></label>
+        </div>
+        <div id="palette" class="palette" aria-labelledby="palette-title"></div>
+        <div class="asset-options">
+          <h2 id="selection-title">Arah aset</h2>
+          <div class="actions">
+            <button id="flip-x" type="button" aria-pressed="false">Balik kiri–kanan</button>
+            <button id="flip-y" type="button" aria-pressed="false">Balik atas–bawah</button>
+          </div>
+          <label id="layer-field">Lapisan objek
+            <select id="layer"><option value="0">Bawah</option><option value="1">Tengah</option><option value="2">Atas</option><option value="3">Lapisan 4</option></select>
+          </label>
+          <div id="object-actions" hidden>
+            <div class="coordinates">
+              <label>X (px) <input id="object-x" type="number" step="1"></label>
+              <label>Y (px) <input id="object-y" type="number" step="1"></label>
+            </div>
+            <button id="delete" type="button">Hapus objek</button>
+          </div>
+        </div>
+      </aside>
+      <section class="workspace" aria-label="Kanvas peta">
+        <div class="stage-head">
+          <span id="map-size"></span>
+          <span id="cursor" class="hint"></span>
+          <button id="center" type="button">Tengahkan</button>
+        </div>
+        <div id="selection-info" class="selection-info" role="status" hidden></div>
+        <div id="scroll" class="viewport">
+          <div id="board" class="board">
+            <canvas id="canvas" tabindex="0" aria-label="Kanvas perluasan peta. Desain ditempatkan di luar garis batas peta asli."></canvas>
+            <canvas id="block-ghost" class="block-ghost" aria-hidden="true" hidden></canvas>
+            <span id="block-rotation-pivot" class="block-rotation-pivot" aria-hidden="true" hidden>↻</span>
+            <button class="edge-handle edge-left" data-edge="left" type="button" title="Tarik batas kiri" aria-label="Tarik batas kiri">↔</button>
+            <button class="edge-handle edge-right" data-edge="right" type="button" title="Tarik batas kanan" aria-label="Tarik batas kanan">↔</button>
+            <button class="edge-handle edge-top" data-edge="top" type="button" title="Tarik batas atas" aria-label="Tarik batas atas">↕</button>
+            <button class="edge-handle edge-bottom" data-edge="bottom" type="button" title="Tarik batas bawah" aria-label="Tarik batas bawah">↕</button>
+          </div>
+          <div id="region-preview" class="region-preview" hidden></div>
+        </div>
+        <div class="stage-foot">
+          <span><i class="seam" aria-hidden="true"></i>Batas peta asli · Spasi + seret untuk geser</span>
+          <span id="status" role="status"></span>
+        </div>
+        <div id="editor-hatch-legend" class="hatch-legend" hidden>
+          <span><i class="hatch-key hatch-blocked" aria-hidden="true"></i>Penghalang dasar</span>
+          <span><i class="hatch-key hatch-decoration" aria-hidden="true"></i>Perluasan dekoratif</span>
+        </div>
+        <details id="editor-route-details" class="route-details">
+          <summary>Titik masuk dan keluar</summary>
+          <ul id="editor-route-list"></ul>
+        </details>
+      </section>
+    </div>
+  </main>
+  <dialog id="preview" class="preview" aria-labelledby="preview-title">
+    <div class="preview-header">
+      <h2 id="preview-title">Pratinjau peta</h2>
+      <form method="dialog"><button type="submit">Tutup</button></form>
+    </div>
+    <div class="preview-controls">
+      <label class="language-picker">Bahasa
+        <select data-language><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ko">한국어</option></select>
+      </label>
+      <label class="preview-area-field">Area <select id="preview-area-select"></select></label>
+      <label>Tampilan
+        <select id="preview-kind">
+          <option value="map">Peta penuh</option><option value="device">Kamera perangkat</option>
+          <option value="hud">Kamera + HUD 469</option><option value="capture">Adegan APK 469</option>
+        </select>
+      </label>
+      <label>Peta
+        <select id="preview-source"><option value="both">Bandingkan</option><option value="original">Asli</option><option value="draft">Rancangan</option></select>
+      </label>
+      <label class="check"><input id="preview-hatch" type="checkbox"> Arsir tile</label>
+      <label class="check"><input id="preview-routes" type="checkbox" checked> Masuk / keluar</label>
+      <label class="check"><input id="preview-actors" type="checkbox" checked> NPC / musuh</label>
+      <label id="preview-scene-field" hidden>Adegan dari data 469 <select id="preview-scene"></select></label>
+      <div id="capture-options" class="preview-controls" hidden>
+        <label>Adegan <select id="preview-capture"></select></label>
+        <button id="capture-prev" type="button" aria-label="Adegan sebelumnya" title="Adegan sebelumnya">←</button>
+        <button id="capture-next" type="button" aria-label="Adegan berikutnya" title="Adegan berikutnya">→</button>
+      </div>
+      <div id="device-options" class="preview-controls" hidden>
+        <label>Perangkat
+          <select id="preview-device">
+            <option value="2772x1280">Xiaomi 15T Pro</option>
+            <option value="3088x1440">Galaxy Note20 Ultra</option>
+            <option value="2400x1080">Galaxy Note20</option>
+            <option value="1920x1080">16:9</option>
+            <option value="2000x900">20:9</option>
+            <option value="custom">Ukuran sendiri</option>
+          </select>
+        </label>
+        <label>Lebar (px) <input id="preview-width" type="number" min="1" max="8192" step="1" value="2772" required></label>
+        <label>Tinggi (px) <input id="preview-height" type="number" min="1" max="8192" step="1" value="1280" required></label>
+        <label>Mode layar
+          <select id="preview-scale">
+            <option value="wide">Multiscreen · kamera lebar</option>
+            <option value="fit">APK 0.2 · Proporsional</option>
+            <option value="cover">APK 0.2 · Isi layar</option>
+          </select>
+        </label>
+        <button id="preview-center" type="button">Tengahkan kamera</button>
+      </div>
+    </div>
+    <p id="capture-help" class="hint" hidden></p>
+    <div id="preview-hatch-legend" class="hatch-legend" hidden>
+      <span><i class="hatch-key hatch-blocked" aria-hidden="true"></i>Penghalang dasar</span>
+      <span><i class="hatch-key hatch-decoration" aria-hidden="true"></i>Perluasan dekoratif</span>
+    </div>
+    <div id="preview-map-legend" class="map-legend" hidden>
+      <span id="preview-route-key"><i class="map-key entry" aria-hidden="true">●</i>Masuk <i class="map-key exit" aria-hidden="true">◆</i>Keluar</span>
+      <span id="preview-actor-key"><i class="map-key npc" aria-hidden="true">■</i>NPC <i class="map-key enemy" aria-hidden="true">▲</i><span id="preview-enemy-label">Spawn musuh</span></span>
+    </div>
+    <p id="preview-actor-info" class="hint" hidden></p>
+    <p id="device-help" class="hint" hidden>Seret gambar atau gunakan tombol panah untuk menggeser kamera pada kedua peta. Abu-abu menandai ruang tanpa latar peta. Hitam di tepi menandai margin layar. Simulasi ini menampilkan latar dan objek peta.</p>
+    <div id="preview-panels" class="preview-panels">
+      <figure id="preview-original-panel"><figcaption>Peta asli <span id="preview-original-info" class="hint"></span></figcaption><canvas id="preview-original" aria-label="Preview peta asli"></canvas></figure>
+      <figure id="preview-draft-panel"><figcaption>Rancangan <span id="preview-draft-info" class="hint"></span></figcaption><canvas id="preview-draft" aria-label="Preview rancangan"></canvas></figure>
+    </div>
+    <p id="preview-position" class="hint" hidden></p>
+    <details id="preview-route-details" class="route-details">
+      <summary>Titik masuk dan keluar</summary>
+      <ul id="preview-route-list"></ul>
+    </details>
+    <details id="preview-actor-details" class="route-details">
+      <summary>Koordinat NPC dan spawn musuh</summary>
+      <ul id="preview-actor-list"></ul>
+    </details>
+  </dialog>
+  <footer><p>Tambahan di luar garis batas menjadi latar dekoratif. Koordinat X/Y mengacu pada peta asli. Rancangan tiap area tersimpan otomatis di browser ini. Unduh JSON untuk membuat cadangan atau pindah perangkat.</p></footer>
+</body>
+</html>

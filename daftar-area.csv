@@ -1,0 +1,98 @@
+﻿area,region,nama,lebar_tile,tinggi_tile,objek_statis,transisi_terverifikasi,referensi_tile_kosong,png
+000,Pulau Roda,Dermaga,20,20,105,1,0,peta/area-000.png
+001,Pulau Roda,Lapangan 1,50,50,331,2,0,peta/area-001.png
+002,Pulau Roda,Lapangan 2,40,35,271,2,0,peta/area-002.png
+003,Pulau Roda,Pos Militer Manusia,25,40,276,1,0,peta/area-003.png
+004,Pulau Tanpa Nama,Dermaga,20,20,171,0,0,peta/area-004.png
+005,Pulau Tanpa Nama,Lapangan 1,40,50,287,2,0,peta/area-005.png
+006,Pulau Tanpa Nama,Rumah Crad,20,20,194,3,0,peta/area-006.png
+007,Pulau Tanpa Nama,Lapangan 2,40,35,233,1,0,peta/area-007.png
+008,Pulau Batu Hitam,Dermaga,20,20,166,1,0,peta/area-008.png
+009,Pulau Batu Hitam,Lapangan 1,35,40,277,3,0,peta/area-009.png
+010,Pulau Batu Hitam,Lapangan 2,50,30,187,1,0,peta/area-010.png
+011,Pulau Batu Hitam,Pos Militer Manusia,35,25,181,1,0,peta/area-011.png
+012,Pulau Batu Hitam,Pos Militer Penduduk Asli,25,35,113,1,0,peta/area-012.png
+013,Falias,Dermaga,20,20,106,1,0,peta/area-013.png
+014,Falias,Desa Penduduk Asli,25,20,63,3,0,peta/area-014.png
+015,Falias,Lapangan 1,60,25,206,3,0,peta/area-015.png
+016,Falias,Lapangan 2,30,30,96,1,0,peta/area-016.png
+017,Falias,Lapangan 3,30,30,93,1,0,peta/area-017.png
+018,Murias,Kota yang Diduduki Manusia,24,45,192,7,4,peta/area-018.png
+019,Murias,Lapangan 3,50,25,204,2,0,peta/area-019.png
+020,Murias,Lapangan 1,35,35,151,2,0,peta/area-020.png
+021,Murias,Lapangan 2,30,40,314,2,0,peta/area-021.png
+022,Findias,Dermaga,20,20,165,1,0,peta/area-022.png
+023,Findias,Lapangan 1,30,45,185,2,0,peta/area-023.png
+024,Findias,Lapangan 2,40,40,293,2,0,peta/area-024.png
+025,Findias,Lapangan 3,30,30,212,2,0,peta/area-025.png
+026,Pulau Anun,Kota Penduduk Asli,30,35,200,3,0,peta/area-026.png
+027,Pulau Anun,Lapangan 1,50,20,126,3,0,peta/area-027.png
+028,Pulau Anun,Lapangan 2,25,35,114,1,0,peta/area-028.png
+029,Pulau Anun,Lapangan 3,25,35,118,1,0,peta/area-029.png
+030,Tanah Suci,Dermaga,20,20,134,0,0,peta/area-030.png
+031,Tanah Suci,Lapangan 1,20,45,109,0,0,peta/area-031.png
+032,Tanah Suci,Lapangan 2,60,20,196,1,0,peta/area-032.png
+033,Tanah Suci,Lapangan 3,30,30,150,0,0,peta/area-033.png
+034,Sarang Bajak Laut,Dermaga,20,20,87,1,0,peta/area-034.png
+035,Sarang Bajak Laut,Lapangan 1,50,25,230,2,0,peta/area-035.png
+036,Sarang Bajak Laut,Pos Militer,25,20,159,2,0,peta/area-036.png
+037,Meadow Hill,Lapangan 1,50,30,278,2,0,peta/area-037.png
+038,Meadow Hill,Lapangan 2,40,40,359,2,0,peta/area-038.png
+039,Meadow Hill,Lapangan 3,30,30,249,1,0,peta/area-039.png
+040,Meadow Hill,Kota,20,33,117,4,1,peta/area-040.png
+041,Meadow Hill,Pos Militer Manusia,25,25,242,2,0,peta/area-041.png
+042,Tanah Suci,Dungeon 1,24,34,94,1,0,peta/area-042.png
+043,Tanah Suci,Dungeon 2,50,27,201,2,1,peta/area-043.png
+044,Tanah Suci,Dungeon 3,36,28,177,3,0,peta/area-044.png
+045,Tanah Suci,"Dungeon 4 A, B",20,24,72,0,0,peta/area-045.png
+046,Tanah Suci,Dungeon 5 C,20,24,48,0,0,peta/area-046.png
+047,Falias,Dungeon 1-1,50,33,207,0,0,peta/area-047.png
+048,Falias,Dungeon 1-2,50,33,243,0,0,peta/area-048.png
+049,Falias,Dungeon 1-3,44,28,159,0,0,peta/area-049.png
+050,Falias,Dungeon 2-1,40,33,163,2,1,peta/area-050.png
+051,Falias,Dungeon 2-2,35,30,124,3,5,peta/area-051.png
+052,Falias,Dungeon 2-3,35,30,124,2,0,peta/area-052.png
+053,Findias 1,Dungeon Lantai 1,44,40,176,1,0,peta/area-053.png
+054,Findias 1,Dungeon Lantai 2,40,36,199,2,0,peta/area-054.png
+055,Findias 1,Dungeon Lantai 3,40,36,178,1,0,peta/area-055.png
+056,Findias 2,Dungeon 1,25,20,58,1,0,peta/area-056.png
+057,Findias 2,Dungeon 2,25,20,41,1,0,peta/area-057.png
+058,Findias 2,Dungeon 3,25,20,37,1,0,peta/area-058.png
+059,Pulau Anun,Dungeon 1,36,23,70,2,0,peta/area-059.png
+060,Pulau Anun,Dungeon 2,26,20,30,1,0,peta/area-060.png
+061,Pulau Anun,Dungeon 3,26,20,34,1,0,peta/area-061.png
+062,Murias,Kamp Tawanan Lantai 1A,40,24,214,2,0,peta/area-062.png
+063,Murias,Kamp Tawanan Lantai 1B,40,29,250,2,0,peta/area-063.png
+064,Murias,Kamp Tawanan Lantai 2,60,30,415,1,0,peta/area-064.png
+065,Murias,Kamp Tawanan Bawah Tanah 1,50,38,356,2,0,peta/area-065.png
+066,Murias,Kamp Tawanan Bawah Tanah 2,20,20,38,1,0,peta/area-066.png
+067,Meadow Hill 1,Bawah Tanah 1,40,30,361,0,0,peta/area-067.png
+068,Meadow Hill 1,Bawah Tanah 2,36,26,183,2,0,peta/area-068.png
+069,Meadow Hill 1,Bawah Tanah 3,50,36,360,1,0,peta/area-069.png
+070,Meadow Hill 2,Dungeon Lantai 1,60,36,480,2,0,peta/area-070.png
+071,Meadow Hill 2,Dungeon Lantai 2,34,40,361,1,0,peta/area-071.png
+072,Meadow Hill 2,Dungeon Lantai 3,60,40,524,1,0,peta/area-072.png
+073,Pulau Batu Hitam 1,Dungeon Lantai 1,50,26,315,4,4,peta/area-073.png
+074,Pulau Batu Hitam 1,Dungeon Lantai 2,50,26,326,2,0,peta/area-074.png
+075,Pulau Roda,Dungeon Bawah Tanah 1,45,35,315,4,0,peta/area-075.png
+076,Pulau Roda,Dungeon Bawah Tanah 2,45,40,335,1,0,peta/area-076.png
+077,Pulau Tanpa Nama,Lorong Rahasia 1,30,50,159,0,0,peta/area-077.png
+078,Pulau Tanpa Nama,Lorong Rahasia 2,30,50,169,4,0,peta/area-078.png
+079,Ruang Bos,1,30,22,57,0,0,peta/area-079.png
+080,Ruang Bos,2,30,22,32,0,0,peta/area-080.png
+081,Ruang Bos,3,30,22,97,0,0,peta/area-081.png
+082,Ruang Bos,4,30,22,40,0,0,peta/area-082.png
+083,Ruang Bos,5,30,22,78,0,0,peta/area-083.png
+084,Interior,1 · Rumah Crad,20,20,46,2,0,peta/area-084.png
+085,Interior,2,20,20,41,3,0,peta/area-085.png
+086,Interior,3,20,20,52,5,0,peta/area-086.png
+087,Interior,4,20,20,39,2,0,peta/area-087.png
+088,Interior,5,24,20,38,1,0,peta/area-088.png
+089,Interior Kapal,Manusia,27,20,70,0,0,peta/area-089.png
+090,Interior Kapal,Penduduk Asli,27,20,43,0,0,peta/area-090.png
+091,Ruang Adegan Bos,1,20,20,25,0,0,peta/area-091.png
+092,Ruang Adegan Bos,2,20,20,47,0,0,peta/area-092.png
+093,Ruang Adegan Bos,3,20,20,49,0,0,peta/area-093.png
+094,Ruang Adegan Bos,4,20,20,10,0,0,peta/area-094.png
+095,Ruang Adegan Bos,5,20,20,58,0,0,peta/area-095.png
+096,Akhir,Ruang Bos,30,22,0,0,0,peta/area-096.png

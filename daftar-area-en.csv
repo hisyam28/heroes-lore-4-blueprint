@@ -1,0 +1,98 @@
+﻿area,region,name,width_tiles,height_tiles,static_objects,verified_transitions,blank_tile_references,png
+000,Wagon Wheel Island,Dock,20,20,105,1,0,peta/en/area-000.png
+001,Wagon Wheel Island,Field 1,50,50,331,2,0,peta/en/area-001.png
+002,Wagon Wheel Island,Field 2,40,35,271,2,0,peta/en/area-002.png
+003,Wagon Wheel Island,Human Garrison,25,40,276,1,0,peta/en/area-003.png
+004,Nameless Island,Dock,20,20,171,0,0,peta/en/area-004.png
+005,Nameless Island,Field 1,40,50,287,2,0,peta/en/area-005.png
+006,Nameless Island,Crad’s House,20,20,194,3,0,peta/en/area-006.png
+007,Nameless Island,Field 2,40,35,233,1,0,peta/en/area-007.png
+008,Black Rock Island,Dock,20,20,166,1,0,peta/en/area-008.png
+009,Black Rock Island,Field 1,35,40,277,3,0,peta/en/area-009.png
+010,Black Rock Island,Field 2,50,30,187,1,0,peta/en/area-010.png
+011,Black Rock Island,Human Garrison,35,25,181,1,0,peta/en/area-011.png
+012,Black Rock Island,Native Garrison,25,35,113,1,0,peta/en/area-012.png
+013,Falias,Dock,20,20,106,1,0,peta/en/area-013.png
+014,Falias,Native Village,25,20,63,3,0,peta/en/area-014.png
+015,Falias,Field 1,60,25,206,3,0,peta/en/area-015.png
+016,Falias,Field 2,30,30,96,1,0,peta/en/area-016.png
+017,Falias,Field 3,30,30,93,1,0,peta/en/area-017.png
+018,Murias,Human-occupied City,24,45,192,7,4,peta/en/area-018.png
+019,Murias,Field 3,50,25,204,2,0,peta/en/area-019.png
+020,Murias,Field 1,35,35,151,2,0,peta/en/area-020.png
+021,Murias,Field 2,30,40,314,2,0,peta/en/area-021.png
+022,Findias,Dock,20,20,165,1,0,peta/en/area-022.png
+023,Findias,Field 1,30,45,185,2,0,peta/en/area-023.png
+024,Findias,Field 2,40,40,293,2,0,peta/en/area-024.png
+025,Findias,Field 3,30,30,212,2,0,peta/en/area-025.png
+026,Anun Island,Native City,30,35,200,3,0,peta/en/area-026.png
+027,Anun Island,Field 1,50,20,126,3,0,peta/en/area-027.png
+028,Anun Island,Field 2,25,35,114,1,0,peta/en/area-028.png
+029,Anun Island,Field 3,25,35,118,1,0,peta/en/area-029.png
+030,Holy Land,Dock,20,20,134,0,0,peta/en/area-030.png
+031,Holy Land,Field 1,20,45,109,0,0,peta/en/area-031.png
+032,Holy Land,Field 2,60,20,196,1,0,peta/en/area-032.png
+033,Holy Land,Field 3,30,30,150,0,0,peta/en/area-033.png
+034,Pirate Den,Dock,20,20,87,1,0,peta/en/area-034.png
+035,Pirate Den,Field 1,50,25,230,2,0,peta/en/area-035.png
+036,Pirate Den,Garrison,25,20,159,2,0,peta/en/area-036.png
+037,Meadow Hill,Field 1,50,30,278,2,0,peta/en/area-037.png
+038,Meadow Hill,Field 2,40,40,359,2,0,peta/en/area-038.png
+039,Meadow Hill,Field 3,30,30,249,1,0,peta/en/area-039.png
+040,Meadow Hill,City,20,33,117,4,1,peta/en/area-040.png
+041,Meadow Hill,Human Garrison,25,25,242,2,0,peta/en/area-041.png
+042,Holy Land,Dungeon 1,24,34,94,1,0,peta/en/area-042.png
+043,Holy Land,Dungeon 2,50,27,201,2,1,peta/en/area-043.png
+044,Holy Land,Dungeon 3,36,28,177,3,0,peta/en/area-044.png
+045,Holy Land,"Dungeon 4 A, B",20,24,72,0,0,peta/en/area-045.png
+046,Holy Land,Dungeon 5 C,20,24,48,0,0,peta/en/area-046.png
+047,Falias,Dungeon 1-1,50,33,207,0,0,peta/en/area-047.png
+048,Falias,Dungeon 1-2,50,33,243,0,0,peta/en/area-048.png
+049,Falias,Dungeon 1-3,44,28,159,0,0,peta/en/area-049.png
+050,Falias,Dungeon 2-1,40,33,163,2,1,peta/en/area-050.png
+051,Falias,Dungeon 2-2,35,30,124,3,5,peta/en/area-051.png
+052,Falias,Dungeon 2-3,35,30,124,2,0,peta/en/area-052.png
+053,Findias 1,Dungeon Floor 1,44,40,176,1,0,peta/en/area-053.png
+054,Findias 1,Dungeon Floor 2,40,36,199,2,0,peta/en/area-054.png
+055,Findias 1,Dungeon Floor 3,40,36,178,1,0,peta/en/area-055.png
+056,Findias 2,Dungeon 1,25,20,58,1,0,peta/en/area-056.png
+057,Findias 2,Dungeon 2,25,20,41,1,0,peta/en/area-057.png
+058,Findias 2,Dungeon 3,25,20,37,1,0,peta/en/area-058.png
+059,Anun Island,Dungeon 1,36,23,70,2,0,peta/en/area-059.png
+060,Anun Island,Dungeon 2,26,20,30,1,0,peta/en/area-060.png
+061,Anun Island,Dungeon 3,26,20,34,1,0,peta/en/area-061.png
+062,Murias,Prisoner Camp Floor 1A,40,24,214,2,0,peta/en/area-062.png
+063,Murias,Prisoner Camp Floor 1B,40,29,250,2,0,peta/en/area-063.png
+064,Murias,Prisoner Camp Floor 2,60,30,415,1,0,peta/en/area-064.png
+065,Murias,Prisoner Camp Basement 1,50,38,356,2,0,peta/en/area-065.png
+066,Murias,Prisoner Camp Basement 2,20,20,38,1,0,peta/en/area-066.png
+067,Meadow Hill 1,Basement 1,40,30,361,0,0,peta/en/area-067.png
+068,Meadow Hill 1,Basement 2,36,26,183,2,0,peta/en/area-068.png
+069,Meadow Hill 1,Basement 3,50,36,360,1,0,peta/en/area-069.png
+070,Meadow Hill 2,Dungeon Floor 1,60,36,480,2,0,peta/en/area-070.png
+071,Meadow Hill 2,Dungeon Floor 2,34,40,361,1,0,peta/en/area-071.png
+072,Meadow Hill 2,Dungeon Floor 3,60,40,524,1,0,peta/en/area-072.png
+073,Black Rock Island 1,Dungeon Floor 1,50,26,315,4,4,peta/en/area-073.png
+074,Black Rock Island 1,Dungeon Floor 2,50,26,326,2,0,peta/en/area-074.png
+075,Wagon Wheel Island,Dungeon Basement 1,45,35,315,4,0,peta/en/area-075.png
+076,Wagon Wheel Island,Dungeon Basement 2,45,40,335,1,0,peta/en/area-076.png
+077,Nameless Island,Secret Passage 1,30,50,159,0,0,peta/en/area-077.png
+078,Nameless Island,Secret Passage 2,30,50,169,4,0,peta/en/area-078.png
+079,Boss Room,1,30,22,57,0,0,peta/en/area-079.png
+080,Boss Room,2,30,22,32,0,0,peta/en/area-080.png
+081,Boss Room,3,30,22,97,0,0,peta/en/area-081.png
+082,Boss Room,4,30,22,40,0,0,peta/en/area-082.png
+083,Boss Room,5,30,22,78,0,0,peta/en/area-083.png
+084,Indoors,1 · Crad’s House,20,20,46,2,0,peta/en/area-084.png
+085,Indoors,2,20,20,41,3,0,peta/en/area-085.png
+086,Indoors,3,20,20,52,5,0,peta/en/area-086.png
+087,Indoors,4,20,20,39,2,0,peta/en/area-087.png
+088,Indoors,5,24,20,38,1,0,peta/en/area-088.png
+089,Ship Interior,Humans,27,20,70,0,0,peta/en/area-089.png
+090,Ship Interior,Natives,27,20,43,0,0,peta/en/area-090.png
+091,Boss Event Room,1,20,20,25,0,0,peta/en/area-091.png
+092,Boss Event Room,2,20,20,47,0,0,peta/en/area-092.png
+093,Boss Event Room,3,20,20,49,0,0,peta/en/area-093.png
+094,Boss Event Room,4,20,20,10,0,0,peta/en/area-094.png
+095,Boss Event Room,5,20,20,58,0,0,peta/en/area-095.png
+096,Finale,Boss Room,30,22,0,0,0,peta/en/area-096.png
