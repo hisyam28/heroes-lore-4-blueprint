@@ -1,0 +1,93 @@
+# Heroes Lore 4 Blueprint
+
+[Bahasa Indonesia](#bahasa-indonesia) · [English](#english) · [한국어](#한국어)
+
+## Bahasa Indonesia
+
+Atlas dan editor blueprint untuk **97 area** Heroes Lore 4. Gunakan editor untuk merancang perluasan dekoratif di tepi peta dan melihatnya dalam simulasi landscape. Koordinat X/Y mengacu pada peta asli.
+
+### Mulai
+
+1. Di GitHub, pilih **Code → Download ZIP**, lalu ekstrak seluruh folder. Kamu juga bisa mengklon repositori ini.
+2. Buka `index.html` di browser untuk memilih area dan melihat koordinat tile. Pilih **Edit perluasan** untuk masuk ke editor, atau buka langsung `editor.html`.
+3. Pilih **Bahasa Indonesia**, **English**, atau **한국어** di menu **Bahasa**. Pilihan tersimpan di browser.
+
+### Edit dan pratinjau
+
+- Rancangan baru mulai pada ukuran peta asli dengan **0 tile tambahan di keempat sisi**. Ubah angka pada sisi yang diinginkan, tarik pegangan tepi, atau seret bidang dengan alat **Tambah bidang**.
+- Gunakan palet untuk mengecat tile dan menaruh objek. Objek tambahan bisa digeser, dibalik, diatur lapisan dan opasitasnya, atau dihapus.
+- Tekan **P** untuk membandingkan peta asli dan rancangan. Pilih **Peta penuh** atau **Kamera + HUD 469**. Kamera bisa digeser dan memakai ukuran perangkat siap pakai atau ukuran sendiri. Ruang abu-abu menunjukkan bagian yang belum tertutup latar peta.
+- Aktifkan **Arsir tile**, **Masuk / keluar**, dan **NPC / musuh** sesuai kebutuhan. Klik koordinat penanda untuk memusatkan kamera. Penanda berbasis data 469 tersedia di 96 area dan titik masuk atau keluar ditemukan di 93 area. Area 092 dapat dibuka sebagai peta. Rekaman gameplay tersedia untuk area 001, 003, 031, dan 032. Posisi serta kemunculan karakter bisa berubah sesuai adegan dan quest.
+
+### Pintasan dan simpan
+
+| Pintasan | Fungsi |
+| --- | --- |
+| **V**, **H**, **Spasi + seret** | Pilih atau geser objek, pilih alat geser kanvas, atau geser kanvas langsung |
+| **B**, **O**, **I**, **G**, **E** | Kuas tile, taruh objek, ambil contoh, tambah bidang, dan hapus |
+| **M**, **Ctrl+C**, **Ctrl+V** | Pilih blok tile dan objek, salin, lalu tempel |
+| **Ctrl+H**, **R** | Saat blok sudah disalin, cerminkan kiri–kanan, atas–bawah, lalu normal. Gunakan **R** untuk rotasi bebas |
+| **P**, **T** | Buka atau tutup pratinjau, serta tampilkan atau sembunyikan penanda masuk dan keluar |
+| **Delete**, **Ctrl+Z**, **Ctrl+Shift+Z** | Hapus objek terpilih, urungkan, dan ulangi |
+
+Editor menyimpan rancangan per area di browser. Gunakan **Unduh JSON** untuk cadangan, berbagi, atau pindah perangkat dan **Buka JSON** untuk memulihkannya. Atlas menyediakan unduhan PNG peta dan CSV daftar area dalam bahasa yang dipilih.
+
+## English
+
+A map atlas and blueprint editor for **97 areas** in Heroes Lore 4. Use the editor to design decorative extensions along the map edges and inspect them in a simulated landscape view. X/Y coordinates are measured from the original map.
+
+### Getting started
+
+1. On GitHub, select **Code → Download ZIP**, then extract the whole folder. You can also clone this repository.
+2. Open `index.html` in a browser to choose an area and inspect tile coordinates. Select **Edit expansion** to open the editor, or open `editor.html` directly.
+3. Choose **Bahasa Indonesia**, **English**, or **한국어** from the **Language** menu. The browser remembers your choice.
+
+### Editing and previewing
+
+- New drafts start at the original map size with **0 added tiles on all four sides**. Enter a size for an edge, drag an edge handle, or drag a selection with **Fill region**.
+- Use the palette to paint tiles and place objects. You can move and flip added objects, change their layer and opacity, or delete them.
+- Press **P** to compare the original map and your draft. Choose **Full map** or **Camera + 469 HUD**. Pan the camera and use a device preset or a custom screen size. Gray space shows where the map background has yet to be filled.
+- Toggle **Tile shading**, **Entrances / exits**, and **NPCs / enemies** as needed. Click a marker's coordinates to center the camera. Markers drawn from 469 data are available in 96 areas. Entrances or exits were identified in 93 areas. Area 092 can be opened as a map. Gameplay recordings are available for areas 001, 003, 031, and 032. Character positions and appearances can vary by scene and quest.
+
+### Shortcuts and saving
+
+| Shortcut | Action |
+| --- | --- |
+| **V**, **H**, **Space + drag** | Select or move objects, choose the pan tool, or pan the canvas directly |
+| **B**, **O**, **I**, **G**, **E** | Use the tile brush, place objects, sample, fill a region, and erase |
+| **M**, **Ctrl+C**, **Ctrl+V** | Select a tile and object block, copy it, then paste it |
+| **Ctrl+H**, **R** | With a copied block, cycle through left–right mirror, top–bottom mirror, and the original orientation. Use **R** to rotate freely |
+| **P**, **T** | Open or close the preview, and show or hide entrance and exit markers |
+| **Delete**, **Ctrl+Z**, **Ctrl+Shift+Z** | Delete the selected object, undo, and redo |
+
+The editor saves drafts per area in your browser. Use **Download JSON** to back up, share, or transfer a draft, and **Open JSON** to restore it. The atlas offers map PNGs and an area list CSV in the selected language.
+
+## 한국어
+
+영웅서기 4의 **97개 구역**을 볼 수 있는 지도 도감과 설계도 편집기입니다. 지도 가장자리의 장식용 배경을 확장하고 가로 화면 시뮬레이션에서 확인할 수 있습니다. X/Y 좌표는 원본 지도를 기준으로 합니다.
+
+### 시작하기
+
+1. GitHub에서 **Code → Download ZIP**을 선택한 뒤 전체 폴더의 압축을 풉니다. 저장소를 복제해도 됩니다.
+2. 브라우저에서 `index.html`을 열어 구역을 고르고 타일 좌표를 확인합니다. **확장 편집**을 선택하거나 `editor.html`을 직접 열면 편집기를 사용할 수 있습니다.
+3. **언어** 메뉴에서 **Bahasa Indonesia**, **English**, **한국어**를 선택할 수 있습니다. 선택한 언어는 브라우저에 저장됩니다.
+
+### 편집 및 미리보기
+
+- 새 초안은 원본 지도 크기로 시작하며 **네 방향 모두 추가 타일이 0개**입니다. 원하는 방향에 값을 입력하거나 경계 손잡이를 끌어 확장할 수 있습니다. **영역 채우기** 도구로 원하는 범위를 끌어 채울 수도 있습니다.
+- 팔레트에서 타일을 골라 칠하고 오브젝트를 배치합니다. 추가한 오브젝트를 이동하거나 반전할 수 있으며, 레이어와 불투명도를 조절하거나 삭제할 수도 있습니다.
+- **P**를 눌러 원본 지도와 초안을 비교합니다. **전체 지도** 또는 **카메라 + 469 HUD**를 선택하세요. 카메라를 이동하고 기기별 화면 크기나 사용자 지정 크기를 적용할 수 있습니다. 회색은 지도 배경이 비어 있는 부분입니다.
+- 필요한 경우 **타일 음영**, **입구 / 출구**, **NPC / 적**을 켭니다. 표시 지점의 좌표를 클릭하면 카메라가 해당 위치로 이동합니다. 469 데이터에서 가져온 표시 지점은 96개 구역에서 볼 수 있으며, 입구 또는 출구는 93개 구역에서 확인되었습니다. 092번 구역은 지도로 열 수 있습니다. 플레이 녹화는 001, 003, 031, 032번 구역에서 볼 수 있습니다. 캐릭터의 등장 여부와 위치는 장면과 퀘스트에 따라 달라질 수 있습니다.
+
+### 단축키 및 저장
+
+| 단축키 | 기능 |
+| --- | --- |
+| **V**, **H**, **스페이스바 + 드래그** | 오브젝트 선택 또는 이동, 캔버스 이동 도구 선택, 캔버스 바로 이동 |
+| **B**, **O**, **I**, **G**, **E** | 타일 브러시, 오브젝트 배치, 샘플 채취, 영역 채우기, 지우기 |
+| **M**, **Ctrl+C**, **Ctrl+V** | 타일 및 오브젝트 블록 선택, 복사, 붙여넣기 |
+| **Ctrl+H**, **R** | 복사한 블록을 좌우 대칭, 상하 대칭, 원래 방향 순서로 전환합니다. **R**로 자유롭게 회전합니다 |
+| **P**, **T** | 미리보기 열기 또는 닫기, 입구 및 출구 표시 전환 |
+| **Delete**, **Ctrl+Z**, **Ctrl+Shift+Z** | 선택한 오브젝트 삭제, 실행 취소, 다시 실행 |
+
+편집기는 구역별 초안을 브라우저에 저장합니다. **JSON 다운로드**로 백업하거나 다른 사용자 또는 기기로 보내고, **JSON 열기**로 초안을 불러옵니다. 지도 도감에서는 선택한 언어로 지도 PNG와 구역 목록 CSV를 다운로드할 수 있습니다.
