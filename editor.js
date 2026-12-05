@@ -1,10 +1,12 @@
 "use strict";
 
 const DATA = window.blueprintEditorData;
+const ALTERNATIVES = window.blueprintAlternatives || {};
 const CAPTURE_SCENES = window.blueprint469Scenes || {};
 const REFERENCE_HUD = window.blueprint469Hud || {};
 const language = window.blueprintLanguage;
 const {t} = language;
+const coverage = window.blueprintCoverage;
 const TILE = 16;
 const DECORATION = 0x60;
 const PASSABLE_TILE_ATTRIBUTES = new Set([0, 7, 8, 9, 10]);
@@ -98,6 +100,16 @@ function spriteBox(object) {
   const art = spriteArt(object.sprite, object.flags);
   const x = object.x - Math.floor(art.image.width / 2);
   return { art, x, y: object.y - art.image.height, width: art.image.width, height: art.image.height };
+}
+
+function objectInExtension(object, limit, map = data) {
+  const {x, y, width, height} = spriteBox(object);
+  const left = Math.max(x, limit.left * TILE);
+  const top = Math.max(y, limit.top * TILE);
+  const right = Math.min(x + width, limit.right * TILE);
+  const bottom = Math.min(y + height, limit.bottom * TILE);
+  return right > left && bottom > top
+    && (left < 0 || top < 0 || right > map.width * TILE || bottom > map.height * TILE);
 }
 
 function blockGeometry(block) {
@@ -209,6 +221,8 @@ let sprites;
 let original;
 let originalHatch;
 let draft;
+let alternativeDraft;
+let draftMode = "draft";
 let tool = "stamp";
 let activeBank = 0;
 let activeTile = 0;
@@ -285,10 +299,10 @@ function makeOriginal(transparent = false) {
   return canvas;
 }
 
-function drawResult(ctx = resultCtx, originalArt = original) {
+function drawResult(ctx = resultCtx, originalArt = original, design = draft) {
   if (!ready) return;
   const surface = ctx.canvas;
-  const limit = bounds(draft.padding);
+  const limit = bounds(design.padding);
   const width = limit.width * TILE;
   const height = limit.height * TILE;
   if (surface.width !== width || surface.height !== height) {
@@ -296,8 +310,8 @@ function drawResult(ctx = resultCtx, originalArt = original) {
     surface.height = height;
   }
   ctx.clearRect(0, 0, width, height);
-  for (let i = 0; i < draft.tiles.length; i++) {
-    const tile = draft.tiles[i];
+  for (let i = 0; i < design.tiles.length; i++) {
+    const tile = design.tiles[i];
     if (tile) drawTile(ctx, i % limit.width, Math.floor(i / limit.width), ...tile);
   }
   for (let layer = 0; layer < 4; layer++) {
@@ -307,13 +321,13 @@ function drawResult(ctx = resultCtx, originalArt = original) {
       if (box.x >= 0 && box.y >= 0 && box.x + box.width <= original.width && box.y + box.height <= original.height) continue;
       drawObject(ctx, translated(object, limit), 0);
     }
-    for (const object of draft.objects) {
+    for (const object of design.objects) {
       if (object.layer === layer) drawObject(ctx, translated(object, limit), 0);
     }
   }
   const x = -limit.left * TILE;
   const y = -limit.top * TILE;
-  if (originalArt !== original) ctx.clearRect(x, y, originalArt.width, originalArt.height);
+  ctx.clearRect(x, y, originalArt.width, originalArt.height);
   ctx.drawImage(originalArt, x, y);
 }
 
@@ -323,12 +337,12 @@ function hatchTile(ctx, x, y, decoration) {
   ctx.lineTo(x + 14, y + (decoration ? 14 : 2));
 }
 
-function baseHatch() {
-  if (originalHatch) return originalHatch;
-  originalHatch = makeCanvas(original.width, original.height);
-  const ctx = originalHatch.getContext("2d");
-  ctx.fillStyle = "rgba(14, 22, 29, .48)";
-  ctx.strokeStyle = "rgba(230, 242, 252, .66)";
+function baseHatch(strong = false) {
+  if (!strong && originalHatch) return originalHatch;
+  const canvas = makeCanvas(original.width, original.height);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = strong ? "rgba(0, 0, 0, .66)" : "rgba(14, 22, 29, .48)";
+  ctx.strokeStyle = strong ? "rgba(244, 249, 253, .92)" : "rgba(230, 242, 252, .66)";
   ctx.beginPath();
   for (let i = 0; i < baseAttributes.length; i++) {
     if (!PASSABLE_TILE_ATTRIBUTES.has(baseAttributes[i] >> 4)) {
@@ -336,18 +350,19 @@ function baseHatch() {
     }
   }
   ctx.stroke();
-  return originalHatch;
+  if (!strong) originalHatch = canvas;
+  return canvas;
 }
 
-function drawDraftHatch(ctx, limit) {
+function drawDraftHatch(ctx, limit, design = draft, strong = false) {
   ctx.save();
-  ctx.drawImage(baseHatch(), -limit.left * TILE, -limit.top * TILE);
-  ctx.fillStyle = "rgba(117, 75, 26, .22)";
-  ctx.strokeStyle = "rgba(255, 207, 131, .82)";
+  ctx.drawImage(baseHatch(strong), -limit.left * TILE, -limit.top * TILE);
+  ctx.fillStyle = strong ? "rgba(22, 12, 3, .68)" : "rgba(117, 75, 26, .22)";
+  ctx.strokeStyle = strong ? "#ffd18b" : "rgba(255, 207, 131, .82)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let i = 0; i < draft.tiles.length; i++) {
-    const tile = draft.tiles[i];
+  for (let i = 0; i < design.tiles.length; i++) {
+    const tile = design.tiles[i];
     if (tile && tile[0] !== 255) {
       hatchTile(ctx, (i % limit.width) * TILE, Math.floor(i / limit.width) * TILE, true);
     }
@@ -393,17 +408,18 @@ function display() {
     }
     viewCtx.stroke();
   }
-  if (cursorPoint && !action && !isOriginalPoint(cursorPoint) && within(cursorPoint)) {
+  if (cursorPoint && !action && within(cursorPoint)) {
     const point = translated(cursorPoint, limit);
     const preview = draggedAsset || (tool === "stamp" ? {type:"sprite", ...stamp} : null);
-    if (preview?.type === "sprite" && preview.sprite !== undefined) {
+    if (preview?.type === "sprite" && preview.sprite !== undefined
+      && objectInExtension({...preview, ...cursorPoint}, limit)) {
       const ghost = spriteBox({...preview, ...point});
       viewCtx.globalAlpha = .65 * opacityWeight(preview.effect);
       viewCtx.drawImage(ghost.art.image, ghost.x, ghost.y);
       viewCtx.globalAlpha = 1;
       viewCtx.fillStyle = "#b9ddab";
       viewCtx.fillRect(point.x - 1, point.y - 1, 3, 3);
-    } else if (tool === "paint") {
+    } else if (tool === "paint" && !isOriginalPoint(cursorPoint)) {
       viewCtx.strokeStyle = "#b9ddab";
       viewCtx.strokeRect(Math.floor(point.x / TILE) * TILE + .5,
         Math.floor(point.y / TILE) * TILE + .5, TILE - 1, TILE - 1);
@@ -472,7 +488,7 @@ function adjustPadding(padding, fill = true) {
         ? (draft.tiles[tileIndex(x, y, old)] ?? null) : fill ? defaultTile(x, y) : null);
     }
   }
-  draft = { padding, tiles, objects: draft.objects.filter(({x,y}) => within({x,y}, limit)) };
+  draft = { padding, tiles, objects: draft.objects.filter((object) => objectInExtension(object, limit)) };
   camera.x += (limit.left - old.left) * TILE * camera.scale;
   camera.y += (limit.top - old.top) * TILE * camera.scale;
   selected = -1;
@@ -579,15 +595,20 @@ function validateDraft(input, map) {
       objects:objects.map((object) => checkObject(object, 0, 0, width * TILE, height * TILE))};
   }
   const objects = input.objects.map((record) => {
-    const object = checkObject(record, limit.left * TILE, limit.top * TILE, limit.right * TILE, limit.bottom * TILE);
-    if (isOriginalPoint(object, map)) throw new Error("Ada objek di dalam batas peta asli.");
+    const coordinateLimit = MAX_WIDTH * TILE * 2;
+    const object = checkObject(record, -coordinateLimit, -coordinateLimit, coordinateLimit, coordinateLimit);
+    if (!objectInExtension(object, limit, map) && (isOriginalPoint(object, map) || !within(object, limit))) {
+      throw new Error("Tidak ada bagian objek yang berada di perluasan.");
+    }
     return object;
   });
   return { padding, tiles: input.tiles.map((entry) => entry && [...entry]), objects };
 }
 
 function status(message, values) { language.setMessage($("status"), message, values); }
-function storageKey(id) { return SCHEMA + ":" + id; }
+function storageKey(id, mode = "draft") {
+  return mode === "alternative" ? `${SCHEMA}:alternative:${id}` : `${SCHEMA}:${id}`;
+}
 
 function saveState(state, message, values) {
   const output = $("save-state");
@@ -598,15 +619,17 @@ function saveState(state, message, values) {
 function persist() {
   if (!ready) return;
   try {
-    localStorage.setItem(storageKey(area), JSON.stringify(exportDraft()));
-    saveState("saved", "Area {area} tersimpan di browser.", {area});
+    localStorage.setItem(storageKey(area, draftMode), JSON.stringify(exportDraft()));
+    saveState("saved", draftMode === "alternative"
+      ? "Alternatif editan Area {area} tersimpan di browser." : "Area {area} tersimpan di browser.", {area});
   } catch {
     saveState("error", "Gagal menyimpan. Unduh JSON untuk cadangan.");
   }
 }
 
-function loadSavedDraft(id, map) {
-  const saved = localStorage.getItem(storageKey(id)) ?? localStorage.getItem(PREVIOUS_SCHEMA + ":" + id);
+function loadSavedDraft(id, map, mode) {
+  const saved = localStorage.getItem(storageKey(id, mode))
+    ?? (mode === "draft" ? localStorage.getItem(PREVIOUS_SCHEMA + ":" + id) : null);
   return saved === null ? undefined : validateDraft(JSON.parse(saved), map);
 }
 
@@ -963,7 +986,7 @@ function loadLibrary() {
   return assetLibrary;
 }
 
-async function openArea(id, imported) {
+async function openArea(id, imported, mode = "draft") {
   const next = DATA.maps[id];
   if (!next) throw new Error("Area tidak ditemukan.");
   const turn = ++request;
@@ -976,23 +999,32 @@ async function openArea(id, imported) {
   action = undefined;
   cursorPoint = undefined;
   draggedAsset = undefined;
-  for (const button of [$("png"), $("json"), $("save")]) button.disabled = true;
+  $("draft-mode").disabled = true;
+  $("preview-edit-alternative").disabled = true;
+  for (const button of [$("png"), $("png-reference"), $("json"), $("save")]) button.disabled = true;
   saveState("loading", "Memuat rancangan…");
   status("Memuat peta…");
   const [loadedTiles, loadedSprites] = await loadLibrary();
   if (turn !== request) return;
   area = id;
   data = next;
-  updateRouteLists();
   tileAssets = Object.fromEntries(loadedTiles);
   sprites = Object.fromEntries(loadedSprites);
+  const proposed = ALTERNATIVES[id];
+  alternativeDraft = proposed?.sourceMapSha256 === data.sha256 ? validateDraft(proposed, data) : undefined;
+  $("open-alternative").hidden = !alternativeDraft;
+  $("draft-mode-field").hidden = !alternativeDraft;
+  draftMode = alternativeDraft && mode === "alternative" ? mode : "draft";
+  const editingAlternative = draftMode === "alternative";
+  $("draft-mode").value = draftMode;
+  updateRouteLists();
   baseTiles = byteArray(data.tiles);
   baseAttributes = byteArray(data.attributes);
   baseObjects = data.objects.flatMap((entries, layer) => entries.map((record) => readObject(record, layer)));
   original = makeOriginal();
   originalHatch = undefined;
   hudMinimap = undefined;
-  draft = {
+  draft = editingAlternative ? structuredClone(alternativeDraft) : {
     padding: {left:0, right:0, top:0, bottom:0},
     tiles: Array(data.width * data.height).fill(null),
     objects: [],
@@ -1002,12 +1034,14 @@ async function openArea(id, imported) {
     draft = imported;
   } else {
     try {
-      const saved = loadSavedDraft(id, data);
+      const saved = loadSavedDraft(id, data, draftMode);
       if (saved) {
         draft = saved;
-        saveState("saved", "Rancangan Area {area} dibuka kembali.", {area:id});
+        saveState("saved", editingAlternative
+          ? "Alternatif editan Area {area} dibuka kembali." : "Rancangan Area {area} dibuka kembali.", {area:id});
       } else {
-        saveState("empty", "Belum ada simpanan untuk Area {area}.", {area:id});
+        saveState("empty", editingAlternative
+          ? "Alternatif Area {area} siap diedit." : "Belum ada simpanan untuk Area {area}.", {area:id});
       }
     } catch {
       saveState("error", "Simpanan Area {area} gagal dibuka. Kamu bisa membuka cadangan JSON.", {area:id});
@@ -1030,11 +1064,22 @@ async function openArea(id, imported) {
   $("asset-search").value = "";
   fillBankMenu();
   language.setMessage($("cursor"), "");
-  history.replaceState(null, "", "#" + id);
+  const url = new URL(location.href);
+  url.hash = id;
+  if (editingAlternative) {
+    url.searchParams.set("edit", "alternative");
+    url.searchParams.delete("preview");
+    url.searchParams.delete("design");
+  } else {
+    url.searchParams.delete("edit");
+  }
+  history.replaceState(null, "", url);
   try { localStorage.setItem(LAST_AREA_KEY, id); }
   catch { /* The explicit URL still identifies the current area. */ }
   ready = true;
-  for (const button of [$("png"), $("json"), $("save")]) button.disabled = false;
+  $("draft-mode").disabled = false;
+  $("preview-edit-alternative").disabled = false;
+  for (const button of [$("png"), $("png-reference"), $("json"), $("save")]) button.disabled = false;
   updateMeta();
   palette();
   status(imported ? "Rancangan JSON dibuka." : "");
@@ -1314,7 +1359,7 @@ function pasteBlock(target) {
     return;
   }
   const tileDestinations = blockTiles(x, y).filter((tile) => !isOriginalTile(tile.x, tile.y));
-  const objectDestinations = blockObjects(x, y).filter((object) => !isOriginalPoint(object) && within(object, limit));
+  const objectDestinations = blockObjects(x, y).filter((object) => objectInExtension(object, limit));
   if (!tileDestinations.length && !objectDestinations.length) {
     status("Pilih tujuan yang memiliki ruang di luar peta asli.");
     return;
@@ -1671,9 +1716,8 @@ function brush(from, to) {
 }
 
 function moveObject(object, x, y) {
-  const point = clampPoint({x, y});
-  if (isOriginalPoint(point)) return;
-  Object.assign(object, point);
+  const point = {x:Math.round(x), y:Math.round(y)};
+  if (objectInExtension({...object, ...point}, bounds(draft.padding))) Object.assign(object, point);
 }
 
 view.addEventListener("pointerdown", (event) => {
@@ -1681,6 +1725,11 @@ view.addEventListener("pointerdown", (event) => {
   const point = pointer(event);
   if (!within(point)) return;
   if (tool === "sample") { sampleAt(point); return; }
+  if (tool === "stamp" && stamp.sprite !== undefined
+    && objectInExtension({...stamp, ...point}, bounds(draft.padding))) {
+    edit(() => draft.objects.push({...stamp, ...point}));
+    return;
+  }
   if (isOriginalPoint(point)) {
     if (tool === "select" && selected !== -1) {
       selected = -1;
@@ -1691,9 +1740,7 @@ view.addEventListener("pointerdown", (event) => {
     return;
   }
   status("");
-  if (tool === "stamp" && stamp.sprite !== undefined) {
-    edit(() => draft.objects.push({...stamp, ...point}));
-  } else if (tool === "erase") {
+  if (tool === "erase") {
     const index = hitIndex(draft.objects, point);
     if (index >= 0) {
       const sprite = draft.objects[index].sprite;
@@ -1797,14 +1844,85 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function referencePng() {
+  const limit = bounds(draft.padding);
+  const scale = 2;
+  const step = TILE * scale;
+  const left = 54;
+  const top = 111;
+  const width = result.width * scale;
+  const height = result.height * scale;
+  const canvas = makeCanvas(width + left + 14, height + top + 14);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#151c24";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(result, left, top, width, height);
+  ctx.save();
+  ctx.translate(left, top);
+  ctx.scale(scale, scale);
+  drawDraftHatch(ctx, limit, draft, true);
+  ctx.restore();
+
+  ctx.strokeStyle = "#e0eaf570";
+  ctx.beginPath();
+  for (let x = 0; x <= limit.width; x++) {
+    ctx.moveTo(left + x * step + .5, top - 5);
+    ctx.lineTo(left + x * step + .5, top + height);
+  }
+  for (let y = 0; y <= limit.height; y++) {
+    ctx.moveTo(left - 5, top + y * step + .5);
+    ctx.lineTo(left + width, top + y * step + .5);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = "#ffd18b";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 5]);
+  ctx.strokeRect(left - limit.left * step + 1, top - limit.top * step + 1,
+    data.width * step - 2, data.height * step - 2);
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#f2f6fc";
+  ctx.font = "bold 17px system-ui, sans-serif";
+  ctx.fillText(t("Area {area}", {area}), 14, 23, canvas.width - 28);
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText(t("X {width} × Y {height} tile · {px} × {py} px", {
+    width:limit.width, height:limit.height, px:result.width, py:result.height,
+  }), 14, 43, canvas.width - 28);
+  ctx.fillStyle = "#ffd18b";
+  ctx.fillText(t("Garis putus-putus: batas peta asli · X0 Y0 di sudut kiri atas peta asli"),
+    14, 62, canvas.width - 28);
+  ctx.fillStyle = "#e1eaf4";
+  ctx.fillText(t("Arsir / penghalang asli · \\ perluasan dekoratif"), 14, 81, canvas.width - 28);
+
+  ctx.font = "bold 13px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("X", left - 20, top - 10);
+  ctx.fillText("Y", 15, top + 20);
+  for (let x = 0; x < limit.width; x++) {
+    ctx.fillStyle = x + limit.left === 0 ? "#ffd18b" : "#e1eaf4";
+    ctx.fillText(String(x + limit.left), left + (x + .5) * step, top - 10, step - 3);
+  }
+  for (let y = 0; y < limit.height; y++) {
+    ctx.fillStyle = y + limit.top === 0 ? "#ffd18b" : "#e1eaf4";
+    ctx.fillText(String(y + limit.top), left - 18, top + (y + .5) * step + 4, 27);
+  }
+  return canvas;
+}
+
 const previewDialog = $("preview");
 const previewCamera = {x:0, y:0};
 const capturedImages = new Map();
 const referenceHudImages = new Map();
+const npcPoseImages = new Map();
 const captureLayer = makeCanvas(1, 1).getContext("2d", {willReadFrequently:true});
 const deviceDraft = makeCanvas(1, 1).getContext("2d", {willReadFrequently:true});
 let deviceOriginal;
+let deviceDesign;
+let alternativeArt;
 let previewDraftHatch;
+let previewHatchDesign;
 let previewPointer;
 let captureSwipe;
 let previewFrame;
@@ -1830,17 +1948,66 @@ function centerPreview() {
 }
 
 function previewGeometry() {
-  const width = $("preview-width").valueAsNumber;
-  const height = $("preview-height").valueAsNumber;
+  let width = $("preview-width").valueAsNumber;
+  let height = $("preview-height").valueAsNumber;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
     || width > 8192 || height > 8192) return undefined;
   const mode = $("preview-scale").value;
+  if (mode === "wide" && width < height) [width, height] = [height, width];
   const rasterScale = Math.min(1024 / width, 640 / height, 1);
   const w = Math.max(1, Math.round(width * rasterScale));
   const h = Math.max(1, Math.round(height * rasterScale));
-  const worldWidth = mode === "wide" ? 240 * width / height : 400;
+  const worldWidth = mode === "wide" ? coverage.landscapeWidth(width, height) : 400;
   const factor = mode === "cover" ? Math.max : Math.min;
   return {w, h, worldWidth, worldHeight:240, scale: factor(w / worldWidth, h / 240)};
+}
+
+function describeExtension(extension) {
+  const {left, right, top, bottom} = extension;
+  return left + right + top + bottom
+    ? t("Kiri {left} · kanan {right} · atas {top} · bawah {bottom} tile", extension)
+    : t("Memenuhi target dimensi");
+}
+
+function updateCoverage(design, alternative) {
+  const width = $("preview-width").valueAsNumber;
+  const height = $("preview-height").valueAsNumber;
+  const valid = Number.isInteger(width) && Number.isInteger(height)
+    && width >= 1 && height >= 1 && width <= 8192 && height <= 8192;
+  const advice = $("preview-extension-advice");
+  const details = $("preview-coverage");
+  advice.hidden = details.hidden = !valid;
+  if (!valid) return;
+  const worldWidth = coverage.landscapeWidth(width, height);
+  const {target, remaining} = coverage.recommend(data, worldWidth, design.padding, area);
+  $("preview-extension-original").textContent = t("Peta asli · {recommendation}", {recommendation:describeExtension(target)});
+  $("preview-extension-draft").textContent = t(alternative ? "Sisa pada alternatif · {recommendation}" : "Sisa pada rancangan · {recommendation}",
+    {recommendation:describeExtension(remaining)});
+  if (!details.open) return;
+  const list = $("preview-coverage-list");
+  const key = `${worldWidth}/${area}/${language.current}`;
+  if (list.dataset.selection === key) return;
+  list.dataset.selection = key;
+  const rows = coverage.rankedMaps(DATA.maps, worldWidth);
+  $("preview-coverage-help").textContent = t(
+    "{count} dari {total} area mendapat rekomendasi perluasan. Area pembuka dan pelabuhan muncul lebih dulu.",
+    {count:rows.filter(({total}) => total > 0).length, total:rows.length});
+  list.replaceChildren(...rows.map(({id, map, opening, target}) => {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = t("Area {area}", {area:id});
+    button.disabled = id === area;
+    button.addEventListener("click", () => {
+      const select = $("preview-area-select");
+      select.value = id;
+      select.dispatchEvent(new Event("change"));
+    });
+    const name = language.names(map.names).join(" · ");
+    const description = opening ? `${name} · ${t(opening)}` : name;
+    row.append(button, document.createTextNode(` ${description} · ${describeExtension(target)}`));
+    return row;
+  }));
 }
 
 function paintDevicePreview(canvas, image, imageStart, frame, hatch) {
@@ -1885,15 +2052,15 @@ function paintDevicePreview(canvas, image, imageStart, frame, hatch) {
   return uncovered / (255 * width * height) * 100;
 }
 
-function drawCaptureDraft(ctx, frame, image) {
+function drawCaptureDraft(ctx, frame, image, designArt, padding) {
   const {originX, originY, scale, field, empty, preserve} = frame;
   const {width, height} = image;
   captureLayer.canvas.width = width;
   captureLayer.canvas.height = height;
   captureLayer.imageSmoothingEnabled = false;
-  captureLayer.drawImage(result,
-    originX - draft.padding.left * TILE * scale, originY - draft.padding.top * TILE * scale,
-    result.width * scale, result.height * scale);
+  captureLayer.drawImage(designArt,
+    originX - padding.left * TILE * scale, originY - padding.top * TILE * scale,
+    designArt.width * scale, designArt.height * scale);
   const [left,top,right,bottom] = field;
   const span = right - left;
   const depth = bottom - top;
@@ -1930,13 +2097,13 @@ function drawCaptureDraft(ctx, frame, image) {
   return filled;
 }
 
-function drawCapture(canvas, frame, image, kind, hatch) {
+function drawCapture(canvas, frame, image, kind, hatch, designArt, padding) {
   canvas.width = image.width;
   canvas.height = image.height;
   canvas.tabIndex = -1;
   const ctx = canvas.getContext("2d", {willReadFrequently:true});
   ctx.drawImage(image, 0, 0);
-  const filled = kind === "draft" ? drawCaptureDraft(ctx, frame, image) : 0;
+  const filled = kind === "draft" ? drawCaptureDraft(ctx, frame, image, designArt, padding) : 0;
   if (hatch) {
     const {originX, originY, scale, field, preserve} = frame;
     const [left,top,right,bottom] = field;
@@ -1945,8 +2112,8 @@ function drawCapture(canvas, frame, image, kind, hatch) {
     ctx.rect(left, top, right - left, bottom - top);
     for (const [x0,y0,x1,y1] of preserve) ctx.rect(x0, y0, x1 - x0, y1 - y0);
     ctx.clip("evenodd");
-    const x = originX - (kind === "draft" ? draft.padding.left * TILE * scale : 0);
-    const y = originY - (kind === "draft" ? draft.padding.top * TILE * scale : 0);
+    const x = originX - (kind === "draft" ? padding.left * TILE * scale : 0);
+    const y = originY - (kind === "draft" ? padding.top * TILE * scale : 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(hatch, x, y, hatch.width * scale, hatch.height * scale);
     ctx.restore();
@@ -2034,7 +2201,53 @@ function drawReferenceHud(canvas, frame) {
   ctx.restore();
 }
 
+function drawNpcPoses(ctx, actors, scene, locate, scale, clip) {
+  const draws = new Set();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(...clip);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  for (const actor of [...actors].sort((a, b) => a.y - b.y)) {
+    if (actor.kind !== "npc") continue;
+    const choices = scene ? actor.appearances?.[scene] || actor.sprites : actor.sprites;
+    const sprite = choices.find((id) => DATA.npcPoses?.[id]);
+    const pose = DATA.npcPoses?.[sprite];
+    if (!pose) continue;
+    const target = locate(markerTileCenter(actor));
+    if (target.x < clip[0] - 80 * scale || target.x > clip[0] + clip[2] + 80 * scale
+      || target.y < clip[1] - 80 * scale || target.y > clip[1] + clip[3] + 80 * scale) continue;
+    let image = npcPoseImages.get(sprite);
+    if (!npcPoseImages.has(sprite)) {
+      image = new Image();
+      image.addEventListener("load", requestPreview, {once:true});
+      image.src = pose[2];
+      npcPoseImages.set(sprite, image);
+    }
+    if (image.complete && image.naturalWidth) {
+      ctx.drawImage(image, target.x + pose[0] * scale, target.y + pose[1] * scale,
+        image.naturalWidth * scale, image.naturalHeight * scale);
+      draws.add(`${actor.x}/${actor.y}`);
+    }
+  }
+  ctx.restore();
+  return draws;
+}
+
 function renderPreview() {
+  const useAlternative = Boolean(alternativeDraft && $("preview-design").value === "alternative");
+  const design = useAlternative ? alternativeDraft : draft;
+  const padding = design.padding;
+  const editingAlternative = draftMode === "alternative";
+  const designLabel = t(useAlternative ? "Alternatif perluasan" : editingAlternative ? "Alternatif editan" : "Rancangan");
+  $("preview-design").options[0].textContent = t(editingAlternative ? "Alternatif editan" : "Rancangan saya");
+  $("preview-draft-label").textContent = designLabel;
+  $("preview-source").options[2].textContent = designLabel;
+  $("preview-draft").setAttribute("aria-label", t(useAlternative ? "Pratinjau alternatif" : "Preview rancangan"));
+  $("preview-edit-alternative").hidden = !useAlternative;
+  $("preview-alternative-json").hidden = !useAlternative;
+  $("preview-alternative-note").hidden = !(useAlternative && area === "096");
+  updateCoverage(design, useAlternative);
   const mode = $("preview-kind").value;
   const scenes = CAPTURE_SCENES[area] || [];
   const capture = mode === "capture" && scenes.length > 0;
@@ -2047,13 +2260,14 @@ function renderPreview() {
   loadCapture(frame);
   const captureArt = frame && capturedImages.get(frame.image);
   const showActors = $("preview-actors").checked;
+  const showNpcArt = showActors && !capture && $("preview-npc-art").checked;
   const showRoutes = $("preview-routes").checked;
   const sceneFilter = $("preview-scene").value;
   const recorded = scene?.actors || [];
   const dataActors = previewSceneFilter(data.actors);
   const actors = showActors ? (capture ? recorded.map(({kind, x, y}) => ({
     kind, x:(x - scene.originX) / scene.scale, y:(y - scene.originY) / scene.scale,
-  })) : dataActors.map((actor) => ({kind:actor.kind, ...markerTileCenter(actor)}))) : [];
+  })) : dataActors.map((actor) => ({kind:actor.kind, ...markerTileCenter(actor), tile:actor}))) : [];
   const routes = capture ? data.routes : previewSceneFilter(data.routes);
   const markers = showRoutes ? [...actors, ...routePoints(routes)] : actors;
   const listKey = `${area}/${capture}/${sceneFilter}/${language.current}`;
@@ -2065,6 +2279,7 @@ function renderPreview() {
   $("preview-map-legend").hidden = !showActors && !showRoutes;
   $("preview-route-key").hidden = !showRoutes;
   $("preview-actor-key").hidden = !showActors;
+  $("preview-npc-art-field").hidden = !showActors || capture;
   $("preview-actor-info").hidden = !showActors;
   $("preview-actor-details").hidden = capture || !showActors || !dataActors.length;
   $("preview-enemy-label").textContent = t(capture ? "Musuh" : "Spawn musuh");
@@ -2077,6 +2292,9 @@ function renderPreview() {
         : "NPC dan musuh belum ditandai pada rekaman ini.", {npc, enemy});
     } else if (actors.length) {
       $("preview-actor-info").textContent = t("Data 469 · {npc} titik NPC · {enemy} titik spawn musuh. Kemunculan bisa berubah sesuai adegan dan quest.", {npc, enemy});
+      if (showNpcArt && npc) {
+        $("preview-actor-info").textContent += " " + t("Sprite NPC memakai pose dari data 469. Arah hadap dan gerakan mengikuti adegan saat bermain.");
+      }
     } else {
       $("preview-actor-info").textContent = t(!data.scenes.length
         ? "Data 469 memuat peta area ini. Belum ditemukan adegan dengan koordinat NPC atau musuh."
@@ -2116,9 +2334,19 @@ function renderPreview() {
   $("preview-panels").classList.toggle("capture-track", capture && scenes.length > 1);
   $("preview-hatch-legend").hidden = !showHatch;
   previewFrame = device ? previewGeometry() : undefined;
-  if (previewFrame && !deviceOriginal) {
-    deviceOriginal = makeOriginal(true);
-    drawResult(deviceDraft, deviceOriginal);
+  if (previewFrame && deviceDesign !== design) {
+    deviceOriginal ??= makeOriginal(true);
+    drawResult(deviceDraft, deviceOriginal, design);
+    deviceDesign = design;
+  }
+  if (useAlternative && !alternativeArt) {
+    alternativeArt = makeCanvas(1, 1);
+    drawResult(alternativeArt.getContext("2d", {willReadFrequently:true}), original, design);
+  }
+  const designArt = useAlternative ? alternativeArt : result;
+  if (previewHatchDesign !== design) {
+    previewDraftHatch = undefined;
+    previewHatchDesign = design;
   }
   $("preview-position").textContent = device && !previewFrame ? t("Masukkan lebar dan tinggi dari 1 sampai 8192 px.")
     : device ? t("Pusat kamera X {x} · Y {y} px", {x:Math.round(previewCamera.x), y:Math.round(previewCamera.y)}) : "";
@@ -2129,24 +2357,24 @@ function renderPreview() {
     if (!visible) continue;
     const canvas = $("preview-" + kind);
     const image = device ? (kind === "original" ? deviceOriginal : deviceDraft.canvas)
-      : (kind === "original" ? original : result);
-    const offset = kind === "original" ? {x:-draft.padding.left * TILE,y:-draft.padding.top * TILE} : {x:0,y:0};
+      : (kind === "original" ? original : designArt);
+    const offset = kind === "original" ? {x:-padding.left * TILE,y:-padding.top * TILE} : {x:0,y:0};
     let hatch;
     if (showHatch) {
       if (kind === "original") hatch = baseHatch();
       else {
         if (!previewDraftHatch) {
-          previewDraftHatch = makeCanvas(result.width, result.height);
-          drawDraftHatch(previewDraftHatch.getContext("2d"), bounds(draft.padding));
+          previewDraftHatch = makeCanvas(designArt.width, designArt.height);
+          drawDraftHatch(previewDraftHatch.getContext("2d"), bounds(padding), design);
         }
         hatch = previewDraftHatch;
       }
     }
     canvas.tabIndex = device || (capture && scenes.length > 1) ? 0 : -1;
-    const outputWidth = capture ? captureArt.width : device ? previewFrame.w : result.width;
+    const outputWidth = capture ? captureArt.width : device ? previewFrame.w : designArt.width;
     const radius = Math.max(5.5, Math.min(13, outputWidth / 85));
     if (capture) {
-      const filled = drawCapture(canvas, frame, captureArt, kind, hatch);
+      const filled = drawCapture(canvas, frame, captureArt, kind, hatch, designArt, padding);
       const [left,top,right,bottom] = frame.field;
       drawMapMarkers(canvas.getContext("2d"), markers,
         ({x,y}) => ({x:frame.originX + x * frame.scale, y:frame.originY + y * frame.scale}),
@@ -2155,41 +2383,52 @@ function renderPreview() {
         : filled ? "Simulasi perluasan pada frame 469" : "Perluasan belum terlihat di posisi ini");
     } else if (device) {
       const imageStart = kind === "original" ? {x:0, y:0}
-        : {x:-draft.padding.left * TILE, y:-draft.padding.top * TILE};
+        : {x:-padding.left * TILE, y:-padding.top * TILE};
       const percentage = paintDevicePreview(canvas, image, imageStart, previewFrame, hatch);
-      if (hud) drawReferenceHud(canvas, previewFrame);
       const {w,h,scale,worldWidth,worldHeight} = previewFrame;
       const left = Math.max(0, (w - worldWidth * scale) / 2);
       const top = Math.max(0, (h - worldHeight * scale) / 2);
-      drawMapMarkers(canvas.getContext("2d"), markers,
-        ({x,y}) => ({x:w / 2 + (x - previewCamera.x) * scale, y:h / 2 + (y - previewCamera.y) * scale}),
-        radius, [left,top,w - left * 2,h - top * 2]);
+      const ctx = canvas.getContext("2d");
+      const locate = ({x,y}) => ({x:w / 2 + (x - previewCamera.x) * scale, y:h / 2 + (y - previewCamera.y) * scale});
+      const clip = [left,top,w - left * 2,h - top * 2];
+      const drawn = showNpcArt ? drawNpcPoses(ctx, dataActors, sceneFilter, locate, scale, clip) : new Set();
+      if (hud) drawReferenceHud(canvas, previewFrame);
+      drawMapMarkers(ctx, markers.filter(({kind, tile}) => kind !== "npc" || !drawn.has(`${tile.x}/${tile.y}`)),
+        locate, radius, clip);
       $("preview-" + kind + "-info").textContent = (hud ? t("Simulasi 469") + " · " : "")
         + t("Ruang abu-abu {percentage}%", {percentage:percentage.toLocaleString(language.current, {maximumFractionDigits:1})});
     } else {
-      canvas.width = result.width;
-      canvas.height = result.height;
+      canvas.width = designArt.width;
+      canvas.height = designArt.height;
       const ctx = canvas.getContext("2d", {willReadFrequently:true});
       ctx.fillStyle = "#131a1c";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, -offset.x, -offset.y);
       if (hatch) ctx.drawImage(hatch, -offset.x, -offset.y);
-      drawMapMarkers(ctx, markers, ({x,y}) => ({x:x + draft.padding.left * TILE, y:y + draft.padding.top * TILE}), radius);
+      const locate = ({x,y}) => ({x:x + padding.left * TILE, y:y + padding.top * TILE});
+      const drawn = showNpcArt ? drawNpcPoses(ctx, dataActors, sceneFilter, locate, 1,
+        [0,0,canvas.width,canvas.height]) : new Set();
+      drawMapMarkers(ctx, markers.filter(({kind, tile}) => kind !== "npc" || !drawn.has(`${tile.x}/${tile.y}`)), locate, radius);
       $("preview-" + kind + "-info").textContent = t("{width} × {height} tile",
         {width:image.width / TILE, height:image.height / TILE});
     }
   }
 }
 
-function openPreview(mode) {
+function openPreview(mode, preferAlternative = previewDialog.open && $("preview-design").value === "alternative") {
   if (!ready) return;
   if (mode) $("preview-kind").value = mode;
+  $("preview-design-field").hidden = !alternativeDraft;
+  $("preview-design").value = preferAlternative && alternativeDraft ? "alternative" : "draft";
   $("preview-area-select").value = area;
   $("preview-title").textContent = t("Pratinjau Area {area}", {area});
   $("preview-scene").replaceChildren(new Option(t("Semua adegan"), ""),
     ...data.scenes.map((id) => new Option(id, id)));
   deviceOriginal = undefined;
+  deviceDesign = undefined;
+  alternativeArt = undefined;
   previewDraftHatch = undefined;
+  previewHatchDesign = undefined;
   const frames = CAPTURE_SCENES[area] || [];
   $("preview-capture").replaceChildren(...frames.map((frame, index) => new Option(t(frame.label), index)));
   if (frames.length) $("preview-capture").selectedIndex = Math.max(0, frames.findIndex((frame) => frame.preferred));
@@ -2199,17 +2438,34 @@ function openPreview(mode) {
 }
 
 $("open-preview").addEventListener("click", () => openPreview());
+$("open-alternative").addEventListener("click", () => openPreview("device", true));
+$("preview-edit-alternative").addEventListener("click", async () => {
+  if (!ready || !alternativeDraft) return;
+  previewDialog.close();
+  try {
+    if (draftMode !== "alternative") await openArea(area, undefined, "alternative");
+    if (ready) view.focus({preventScroll:true});
+  } catch (error) {
+    status(error.message);
+  }
+});
+$("preview-alternative-json").addEventListener("click", () => {
+  if (!alternativeDraft) return;
+  const json = JSON.stringify(ALTERNATIVES[area], null, 2);
+  download(new Blob([json], {type:"application/json"}), `hl4-area-${area}-alternatif.json`);
+});
 $("preview-area-select").addEventListener("change", async () => {
   const id = $("preview-area-select").value;
   try {
-    await openArea(id);
+    await openArea(id, undefined, draftMode);
     if (previewDialog.open && area === id) openPreview();
   } catch (error) {
     status(error.message);
   }
 });
 $("preview-center").addEventListener("click", centerPreview);
-for (const field of ["preview-kind", "preview-source", "preview-scale", "preview-width", "preview-height", "preview-capture", "preview-actors", "preview-scene"]) {
+$("preview-coverage").addEventListener("toggle", requestPreview);
+for (const field of ["preview-kind", "preview-source", "preview-design", "preview-scale", "preview-width", "preview-height", "preview-capture", "preview-actors", "preview-npc-art", "preview-scene"]) {
   $(field).addEventListener("input", requestPreview);
 }
 for (const field of ["tile-routes", "preview-routes"]) {
@@ -2310,7 +2566,10 @@ function localizeAreaMenus() {
   }
 }
 
-$("area").addEventListener("change", () => openArea($("area").value).catch((error) => status(error.message)));
+$("area").addEventListener("change", () => openArea($("area").value, undefined, draftMode).catch((error) => status(error.message)));
+$("draft-mode").addEventListener("change", () => {
+  if (ready) openArea(area, undefined, $("draft-mode").value).catch((error) => status(error.message));
+});
 for (const side of SIDES) {
   const input = $("pad-" + side);
   input.addEventListener("change", () => {
@@ -2394,12 +2653,18 @@ function clearDrag() {
   cursorPoint = undefined;
   requestDraw();
 }
+function canDropAsset(point, asset) {
+  if (!within(point)) return false;
+  return asset.type === "sprite"
+    ? objectInExtension({...asset, ...point}, bounds(draft.padding))
+    : !isOriginalPoint(point);
+}
 $("palette").addEventListener("dragend", clearDrag);
 view.addEventListener("dragover", (event) => {
   if (!ready || !draggedAsset) return;
   event.preventDefault();
   const point = pointer(event);
-  event.dataTransfer.dropEffect = within(point) && !isOriginalPoint(point) ? "copy" : "none";
+  event.dataTransfer.dropEffect = canDropAsset(point, draggedAsset) ? "copy" : "none";
   cursorPoint = point;
   requestDraw();
 });
@@ -2411,7 +2676,7 @@ view.addEventListener("drop", (event) => {
   if (!ready || !draggedAsset) return;
   event.preventDefault();
   const point = pointer(event);
-  if (within(point) && !isOriginalPoint(point)) {
+  if (canDropAsset(point, draggedAsset)) {
     const {type, ...asset} = draggedAsset;
     edit(() => {
       if (type === "sprite") {
@@ -2489,15 +2754,20 @@ $("save").addEventListener("click", persist);
 $("json").addEventListener("click", () => {
   if (!ready) return;
   const content = JSON.stringify(exportDraft(), null, 2) + "\n";
-  download(new Blob([content], {type:"application/json"}), `hl4-area-${area}-${t("rancangan")}.json`);
+  const name = t(draftMode === "alternative" ? "alternatif-editan" : "rancangan");
+  download(new Blob([content], {type:"application/json"}), `hl4-area-${area}-${name}.json`);
   status("JSON siap dikirim atau dibuka kembali.");
 });
-$("png").addEventListener("click", () => {
-  if (!ready) return;
-  drawResult();
-  const filename = `hl4-area-${area}-${t("rancangan")}.png`;
-  result.toBlob((blob) => { if (blob) download(blob, filename); }, "image/png");
-});
+for (const [id, annotated] of [["png", false], ["png-reference", true]]) {
+  $(id).addEventListener("click", () => {
+    if (!ready) return;
+    drawResult();
+    const name = t(draftMode === "alternative" ? "alternatif-editan" : "rancangan");
+    const filename = `hl4-area-${area}-${name}${annotated ? "-grid" : ""}.png`;
+    const canvas = annotated ? referencePng() : result;
+    canvas.toBlob((blob) => { if (blob) download(blob, filename); }, "image/png");
+  });
+}
 $("import").addEventListener("click", () => $("import-file").click());
 $("import-file").addEventListener("change", async () => {
   const file = $("import-file").files[0];
@@ -2616,11 +2886,17 @@ if (!requested) {
 }
 function openLinkedArea(id) {
   const params = new URLSearchParams(location.search);
-  openArea(id).then(() => {
+  openArea(id, undefined, params.get("edit")).then(() => {
     if (id !== area || !ready) return;
     if (params.get("hatch") === "1") setTileHatch(true);
+    const preset = params.get("device");
+    const picker = $("preview-device");
+    if (preset && preset !== "custom" && [...picker.options].some((option) => option.value === preset)) {
+      picker.value = preset;
+      picker.dispatchEvent(new Event("change"));
+    }
     const mode = params.get("preview");
-    if (["map", "device", "hud", "capture"].includes(mode)) openPreview(mode);
+    if (["map", "device", "hud", "capture"].includes(mode)) openPreview(mode, params.get("design") === "alternative");
     else if (previewDialog.open) openPreview();
   }).catch((error) => status(error.message));
 }

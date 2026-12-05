@@ -91,6 +91,11 @@ label { display: grid; gap: 4px; min-width: 0; }
 .route-details { color: var(--muted); font-size: .87rem; padding: 6px 11px 9px; }
 .route-details ul { display: grid; gap: 5px; padding-left: 20px; margin: 5px 0 0; }
 .route-details button { font: inherit; padding: 4px 7px; }
+.preview-extension { padding: 10px 12px; margin-block: 10px; background: var(--page); border: 1px solid var(--border); border-radius: 7px; }
+.preview-extension h3 { font-size: 1rem; margin: 0 0 6px; }
+.preview-extension p { margin: 3px 0; }
+#preview-coverage-list { display: grid; gap: 5px; max-height: 48vh; overflow-y: auto; padding-left: 28px; }
+#preview-coverage-list li { overflow-wrap: anywhere; }
 .map-legend, .map-legend span { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .map-legend { gap: 8px 18px; font-size: .87rem; color: var(--muted); margin-block: 6px; }
 .map-key { font-style: normal; }

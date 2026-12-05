@@ -6,6 +6,8 @@
   <title>Editor perluasan · Blueprint Heroes Lore 4</title>
   <link rel="stylesheet" href="editor.css">
   <script src="blueprint-i18n.js" defer></script>
+  <script src="blueprint-coverage.js" defer></script>
+  <script src="blueprint-alternatives.js" defer></script>
   <script src="editor-data.js" defer></script>
   <script src="editor-469-scenes.js" defer></script>
   <script src="editor.js" defer></script>
@@ -21,9 +23,11 @@
         <select data-language><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ko">한국어</option></select>
       </label>
       <button id="open-preview" type="button" title="P" aria-keyshortcuts="P">Pratinjau <kbd>P</kbd></button>
+      <button id="open-alternative" type="button" hidden>Lihat alternatif</button>
       <button id="import" type="button">Buka JSON</button>
       <input id="import-file" type="file" accept=".json,application/json" hidden>
       <button id="png" type="button">Unduh PNG</button>
+      <button id="png-reference" type="button">Unduh PNG berarsir + penggaris</button>
       <button id="json" type="button">Unduh JSON</button>
       <button id="save" class="primary" type="button" disabled>Simpan rancangan</button>
       <span id="save-state" class="hint" role="status">Memuat rancangan…</span>
@@ -32,6 +36,9 @@
   <main>
     <div class="map-settings">
       <label class="area-field">Area <select id="area"></select></label>
+      <label id="draft-mode-field" hidden>Rancangan yang diedit
+        <select id="draft-mode"><option value="draft">Rancangan saya</option><option value="alternative">Alternatif editan</option></select>
+      </label>
       <fieldset class="edges">
         <legend>Tambah tile</legend>
         <label>Kiri <input id="pad-left" type="number" min="0" step="1" inputmode="numeric"></label>
@@ -177,9 +184,15 @@
       <label>Peta
         <select id="preview-source"><option value="both">Bandingkan</option><option value="original">Asli</option><option value="draft">Rancangan</option></select>
       </label>
+      <label id="preview-design-field" hidden>Pilih rancangan
+        <select id="preview-design"><option value="draft">Rancangan saya</option><option value="alternative">Alternatif perluasan</option></select>
+      </label>
+      <button id="preview-edit-alternative" class="primary" type="button" hidden>Edit alternatif</button>
+      <button id="preview-alternative-json" type="button" hidden>Unduh alternatif JSON</button>
       <label class="check"><input id="preview-hatch" type="checkbox"> Arsir tile</label>
       <label class="check"><input id="preview-routes" type="checkbox" checked> Masuk / keluar</label>
       <label class="check"><input id="preview-actors" type="checkbox" checked> NPC / musuh</label>
+      <label id="preview-npc-art-field" class="check"><input id="preview-npc-art" type="checkbox" checked> Sprite NPC 469</label>
       <label id="preview-scene-field" hidden>Adegan dari data 469 <select id="preview-scene"></select></label>
       <div id="capture-options" class="preview-controls" hidden>
         <label>Adegan <select id="preview-capture"></select></label>
@@ -210,6 +223,7 @@
       </div>
     </div>
     <p id="capture-help" class="hint" hidden></p>
+    <p id="preview-alternative-note" class="hint" hidden>Area 096 hanya memiliki tile hitam pada data aslinya. Alternatif meneruskan latar itu.</p>
     <div id="preview-hatch-legend" class="hatch-legend" hidden>
       <span><i class="hatch-key hatch-blocked" aria-hidden="true"></i>Penghalang dasar</span>
       <span><i class="hatch-key hatch-decoration" aria-hidden="true"></i>Perluasan dekoratif</span>
@@ -220,9 +234,15 @@
     </div>
     <p id="preview-actor-info" class="hint" hidden></p>
     <p id="device-help" class="hint" hidden>Seret gambar atau gunakan tombol panah untuk menggeser kamera pada kedua peta. Abu-abu menandai ruang tanpa latar peta. Hitam di tepi menandai margin layar. Simulasi ini menampilkan latar dan objek peta.</p>
+    <section id="preview-extension-advice" class="preview-extension" aria-labelledby="preview-extension-title" hidden>
+      <h3 id="preview-extension-title">Rekomendasi perluasan</h3>
+      <p id="preview-extension-original"></p>
+      <p id="preview-extension-draft"></p>
+      <p class="hint">Dihitung saat kamera multiscreen berada di tengah peta asli.</p>
+    </section>
     <div id="preview-panels" class="preview-panels">
       <figure id="preview-original-panel"><figcaption>Peta asli <span id="preview-original-info" class="hint"></span></figcaption><canvas id="preview-original" aria-label="Preview peta asli"></canvas></figure>
-      <figure id="preview-draft-panel"><figcaption>Rancangan <span id="preview-draft-info" class="hint"></span></figcaption><canvas id="preview-draft" aria-label="Preview rancangan"></canvas></figure>
+      <figure id="preview-draft-panel"><figcaption><span id="preview-draft-label">Rancangan</span> <span id="preview-draft-info" class="hint"></span></figcaption><canvas id="preview-draft" aria-label="Preview rancangan"></canvas></figure>
     </div>
     <p id="preview-position" class="hint" hidden></p>
     <details id="preview-route-details" class="route-details">
@@ -232,6 +252,11 @@
     <details id="preview-actor-details" class="route-details">
       <summary>Koordinat NPC dan spawn musuh</summary>
       <ul id="preview-actor-list"></ul>
+    </details>
+    <details id="preview-coverage" class="route-details">
+      <summary>Kebutuhan perluasan semua area</summary>
+      <p id="preview-coverage-help" class="hint"></p>
+      <ol id="preview-coverage-list"></ol>
     </details>
   </dialog>
   <footer><p>Tambahan di luar garis batas menjadi latar dekoratif. Koordinat X/Y mengacu pada peta asli. Rancangan tiap area tersimpan otomatis di browser ini. Unduh JSON untuk membuat cadangan atau pindah perangkat.</p></footer>

@@ -15,9 +15,13 @@ Atlas dan editor blueprint untuk **97 area** Heroes Lore 4. Gunakan editor untuk
 ### Edit dan pratinjau
 
 - Rancangan baru mulai pada ukuran peta asli dengan **0 tile tambahan di keempat sisi**. Ubah angka pada sisi yang diinginkan, tarik pegangan tepi, atau seret bidang dengan alat **Tambah bidang**.
-- Gunakan palet untuk mengecat tile dan menaruh objek. Objek tambahan bisa digeser, dibalik, diatur lapisan dan opasitasnya, atau dihapus.
+- Gunakan palet untuk mengecat tile dan menaruh objek. Objek tambahan bisa digeser, dibalik, diatur lapisan dan opasitasnya, atau dihapus. Saat titik acuan objek melewati batas, bagian objek yang masih masuk perluasan tetap terlihat dan bisa dipilih.
+- **Unduh PNG berarsir + penggaris** mengekspor arsir gelap, grid, ukuran dalam tile dan piksel, serta angka X/Y pada setiap petak. Titik X0 Y0 di sudut kiri atas peta asli. Angka negatif menunjukkan tile tambahan di sisi kiri dan atas.
 - Tekan **P** untuk membandingkan peta asli dan rancangan. Pilih **Peta penuh** atau **Kamera + HUD 469**. Kamera bisa digeser dan memakai ukuran perangkat siap pakai atau ukuran sendiri. Ruang abu-abu menunjukkan bagian yang belum tertutup latar peta.
 - Aktifkan **Arsir tile**, **Masuk / keluar**, dan **NPC / musuh** sesuai kebutuhan. Klik koordinat penanda untuk memusatkan kamera. Penanda berbasis data 469 tersedia di 96 area dan titik masuk atau keluar ditemukan di 93 area. Area 092 dapat dibuka sebagai peta. Rekaman gameplay tersedia untuk area 001, 003, 031, dan 032. Posisi serta kemunculan karakter bisa berubah sesuai adegan dan quest.
+- Aktifkan **Sprite NPC 469** untuk melihat pose NPC dari aset game. Pilih adegan untuk memeriksa komposisi pada bagian cerita tertentu.
+- Di halaman blueprint, pilih perangkat di **Rekomendasi perluasan** untuk melihat tambahan tile per sisi dan ukuran target di semua 97 area. Kamera 20:9 berukuran 534 × 240 piksel logis dan membutuhkan sekitar 34 × 15 tile. Pembanding Hero5 memiliki 67 peta, dengan peta terkecil 18 × 16 tile dan median lebar/tinggi 56 × 41 tile. Target kerja 36 × 20 tile memberi ruang dekoratif di sekitar kamera Hero4. Area pembuka tertentu punya margin tambahan. Geser **Kamera + HUD 469** mengikuti pintu dan cutscene untuk memeriksa ruang kosong di posisi lain.
+- **Lihat alternatif** membandingkan peta asli dengan rancangan dekoratif untuk 61 area pada acuan 20:9. Klik **Edit alternatif** untuk membuka salinan langsung di kanvas. Perubahan tersimpan di browser dalam **Alternatif editan**, dan **Rancangan saya** membuka kembali rancangan yang kamu buat sendiri. Unduh JSON dari kanvas untuk mengekspor hasil edit. Tile luar memakai aset dari area yang sama dan seluruhnya dekoratif.
 
 ### Pintasan dan simpan
 
@@ -45,9 +49,13 @@ A map atlas and blueprint editor for **97 areas** in Heroes Lore 4. Use the edit
 ### Editing and previewing
 
 - New drafts start at the original map size with **0 added tiles on all four sides**. Enter a size for an edge, drag an edge handle, or drag a selection with **Fill region**.
-- Use the palette to paint tiles and place objects. You can move and flip added objects, change their layer and opacity, or delete them.
+- Use the palette to paint tiles and place objects. You can move and flip added objects, change their layer and opacity, or delete them. If an object's anchor crosses a boundary, the portion inside the extension stays visible and selectable.
+- **Download shaded PNG with rulers** exports dark hatching, a grid, tile and pixel dimensions, and X/Y labels at every tile. X0 Y0 marks the upper-left corner of the original map. Negative values mark added tiles above and to the left.
 - Press **P** to compare the original map and your draft. Choose **Full map** or **Camera + 469 HUD**. Pan the camera and use a device preset or a custom screen size. Gray space shows where the map background has yet to be filled.
 - Toggle **Tile shading**, **Entrances / exits**, and **NPCs / enemies** as needed. Click a marker's coordinates to center the camera. Markers drawn from 469 data are available in 96 areas. Entrances or exits were identified in 93 areas. Area 092 can be opened as a map. Gameplay recordings are available for areas 001, 003, 031, and 032. Character positions and appearances can vary by scene and quest.
+- Enable **469 NPC sprites** to see poses assembled from game assets. Choose a scene to inspect its character placement.
+- On the blueprint page, choose a device under **Expansion recommendations** to inspect every side and the target size for all 97 areas. The 20:9 camera is 534 × 240 logical pixels and covers approximately 34 × 15 tiles. The Hero5 reference has 67 maps, with a smallest map of 18 × 16 tiles and median width and height of 56 × 41 tiles. The 36 × 20 design target leaves room for scenery around the Hero4 camera. Some opening scenes use extra margins. Pan **Camera + 469 HUD** along entrances, exits, and cutscene routes to inspect gaps.
+- **View alternative** compares the original map with a decorative design for 61 areas at the 20:9 reference. Click **Edit alternative** to open a copy on the canvas. The browser saves changes under **Edited alternative**, and **My draft** opens your own design again. Download JSON from the canvas to export your edits. Expanded tiles use assets from the same area and are decorative.
 
 ### Shortcuts and saving
 
@@ -75,9 +83,13 @@ The editor saves drafts per area in your browser. Use **Download JSON** to back 
 ### 편집 및 미리보기
 
 - 새 초안은 원본 지도 크기로 시작하며 **네 방향 모두 추가 타일이 0개**입니다. 원하는 방향에 값을 입력하거나 경계 손잡이를 끌어 확장할 수 있습니다. **영역 채우기** 도구로 원하는 범위를 끌어 채울 수도 있습니다.
-- 팔레트에서 타일을 골라 칠하고 오브젝트를 배치합니다. 추가한 오브젝트를 이동하거나 반전할 수 있으며, 레이어와 불투명도를 조절하거나 삭제할 수도 있습니다.
+- 팔레트에서 타일을 골라 칠하고 오브젝트를 배치합니다. 추가한 오브젝트를 이동하거나 반전할 수 있으며, 레이어와 불투명도를 조절하거나 삭제할 수도 있습니다. 오브젝트의 기준점이 경계를 넘어가도 확장 영역 안에 걸친 부분은 표시되며 선택할 수 있습니다.
+- **음영 및 눈금자 PNG 다운로드**는 진한 빗금, 격자, 타일 및 픽셀 크기, 타일별 X/Y 눈금을 이미지에 표시합니다. 원본 지도의 왼쪽 위가 X0 Y0이며 음수는 왼쪽과 위에 추가된 타일입니다.
 - **P**를 눌러 원본 지도와 초안을 비교합니다. **전체 지도** 또는 **카메라 + 469 HUD**를 선택하세요. 카메라를 이동하고 기기별 화면 크기나 사용자 지정 크기를 적용할 수 있습니다. 회색은 지도 배경이 비어 있는 부분입니다.
 - 필요한 경우 **타일 음영**, **입구 / 출구**, **NPC / 적**을 켭니다. 표시 지점의 좌표를 클릭하면 카메라가 해당 위치로 이동합니다. 469 데이터에서 가져온 표시 지점은 96개 구역에서 볼 수 있으며, 입구 또는 출구는 93개 구역에서 확인되었습니다. 092번 구역은 지도로 열 수 있습니다. 플레이 녹화는 001, 003, 031, 032번 구역에서 볼 수 있습니다. 캐릭터의 등장 여부와 위치는 장면과 퀘스트에 따라 달라질 수 있습니다.
+- **469 NPC 스프라이트**를 켜면 게임 리소스로 구성한 NPC 자세를 볼 수 있습니다. 장면을 선택해 등장인물의 배치를 확인합니다.
+- 설계도 페이지의 **확장 권장 사항**에서 기기를 선택하면 97개 구역의 방향별 추가 타일 수와 목표 크기를 확인할 수 있습니다. 20:9 카메라의 논리 크기는 534 × 240픽셀로 약 34 × 15타일을 표시합니다. 참고한 영웅서기 5의 지도는 67개이며 가장 작은 지도는 18 × 16타일, 너비와 높이의 중앙값은 56 × 41타일입니다. 영웅서기 4의 36 × 20타일 설계 목표에는 카메라 주변의 장식 공간이 포함됩니다. 일부 도입부 구역에는 여유 공간을 더합니다. **카메라 + 469 HUD**에서 출입구와 컷신 경로를 따라 이동하며 빈 곳을 확인하세요.
+- **대안 보기**에서 20:9 기준 61개 구역의 원본 지도와 장식용 확장안을 비교할 수 있습니다. **대안 편집**을 누르면 캔버스에서 사본을 편집할 수 있습니다. 변경 사항은 브라우저의 **편집한 대안**에 저장되며, **내 초안**을 선택하면 직접 만든 디자인을 다시 열 수 있습니다. 편집 결과는 캔버스에서 JSON으로 내보낼 수 있습니다. 추가 타일은 같은 구역의 에셋을 쓰며 장식용입니다.
 
 ### 단축키 및 저장
 
