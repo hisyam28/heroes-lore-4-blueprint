@@ -164,10 +164,12 @@
           <select id="area"></select>
         </label>
         <label class="check"><input type="checkbox" id="collision">Arsir penghalang tile</label>
-        <a class="button" id="download" download>Unduh PNG</a>
+        <button id="download" type="button">Unduh PNG polos</button>
+        <button id="download-reference" type="button">Unduh PNG berarsir + penggaris</button>
         <a class="button" id="edit-area" href="editor.html#003">Edit perluasan</a>
         <a class="button" id="preview-area" href="editor.html?preview=map#003">Bandingkan rancangan</a>
       </div>
+      <p class="details" id="download-status" role="status" hidden></p>
       <p class="details" id="dimensions" aria-live="polite"></p>
       <div class="viewport">
         <div class="map">
@@ -200,6 +202,9 @@
   <script src="blueprint-i18n.js"></script>
   <script src="blueprint-coverage.js"></script>
   <script src="blueprint-alternatives.js"></script>
+  <script src="editor-data.js"></script>
+  <script src="blueprint-map-art.js"></script>
+  <script src="blueprint-png.js"></script>
   <script>
   (() => {
     const get = (id) => document.getElementById(id);
@@ -407,9 +412,6 @@
       const lang = language.current;
       const image = lang === "id" ? current.image : current.image.replace("peta/", "peta/" + lang + "/");
       picture.src = image;
-      const download = get("download");
-      download.href = image;
-      download.download = "area-" + id + (lang === "id" ? "" : "-" + lang) + ".png";
       const objects = current.layers.reduce((sum, count) => sum + count, 0);
       const tiles = t("{width} × {height} tile", current);
       get("dimensions").textContent = t("{name} · {tiles} · {width} × {height} px · {count} objek",
@@ -444,6 +446,33 @@
       updateCoverageLinks();
       drawOverlay();
     });
+    const downloadButtons = [get("download"), get("download-reference")];
+    for (const button of downloadButtons) {
+      button.addEventListener("click", async () => {
+        const {id} = current;
+        const lang = language.current;
+        const annotated = button.id === "download-reference";
+        const status = get("download-status");
+        status.hidden = true;
+        for (const option of downloadButtons) option.disabled = true;
+        try {
+          const {art, map, attributes} = await window.blueprintMapArt.originalMap(id);
+          const png = window.blueprintPng;
+          const output = annotated ? png.referencePng({
+            art, map, area: id, limit: {left:0, top:0, width:map.width, height:map.height},
+            t: (key, values) => t(key, values, lang),
+            paintHatch: (context) => png.paintBaseHatch(context, map, attributes, true),
+            hasExtension: false,
+          }) : art;
+          await png.downloadPng(output, `area-${id}${annotated ? "-grid" : ""}.png`);
+        } catch {
+          status.textContent = t("Gagal mengunduh PNG.");
+          status.hidden = false;
+        } finally {
+          for (const option of downloadButtons) option.disabled = false;
+        }
+      });
+    }
     coverageDevice.addEventListener("change", () => {
       updateCoverageArea();
       renderCoverageList();

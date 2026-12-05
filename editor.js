@@ -18,13 +18,9 @@ const BLOCK_SPRITE = -1;
 const LAST_AREA_KEY = "hl4-blueprint-last-area";
 const SIDES = ["left", "right", "top", "bottom"];
 const $ = (id) => document.getElementById(id);
-const byteArray = (text) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
-const blendTable = byteArray(DATA.blend);
-const opacity = [255, 234, 195, 156, 117, 78, 39, 255];
-const terrainImages = new Map();
-const spriteImages = new Map();
-const variants = new Map();
-const terrainVariants = new Map();
+const mapArt = window.blueprintMapArt;
+const {download, downloadPng, paintBaseHatch, hatchTile} = window.blueprintPng;
+const {makeCanvas, byteArray, loadImage, tileArt, spriteArt, opacityWeight, loadLibrary} = mapArt;
 const renderedBlocks = new WeakMap();
 const blockSources = new WeakMap();
 const clipboardPreviews = new WeakMap();
@@ -44,53 +40,6 @@ const tools = {
 const toolKeys = new Map([...document.querySelectorAll("[data-tool][data-key]")]
   .map((button) => [button.dataset.key, button.dataset.tool]));
 const markerColors = {entry:"#74d8ff", exit:"#ffc773", npc:"#a5efa0", enemy:"#ff8b92"};
-
-function makeCanvas(width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
-}
-
-function loadImage(cache, key, url) {
-  if (!cache.has(key)) {
-    const image = new Image();
-    image.src = url;
-    cache.set(key, image.decode().then(() => image).catch((error) => {
-      cache.delete(key);
-      throw error;
-    }));
-  }
-  return cache.get(key);
-}
-
-function tileArt(bank, code) {
-  const key = bank * 256 + (code & 0xdf);
-  if (terrainVariants.has(key)) return terrainVariants.get(key);
-  const image = makeCanvas(TILE, TILE);
-  const ctx = image.getContext("2d");
-  ctx.translate(code & 128 ? TILE : 0, code & 64 ? TILE : 0);
-  ctx.scale(code & 128 ? -1 : 1, code & 64 ? -1 : 1);
-  ctx.drawImage(tileAssets[bank], 0, (code & 31) * TILE, TILE, TILE, 0, 0, TILE, TILE);
-  terrainVariants.set(key, image);
-  return image;
-}
-
-function spriteArt(sprite, flags) {
-  const key = sprite * 256 + (flags & 0x70);
-  if (variants.has(key)) return variants.get(key);
-  const input = sprites[sprite];
-  const rotated = flags & 0x10;
-  const image = makeCanvas(rotated ? input.height : input.width, rotated ? input.width : input.height);
-  const ctx = image.getContext("2d", { willReadFrequently: true });
-  ctx.translate(image.width / 2, image.height / 2);
-  if (rotated) ctx.rotate(Math.PI / 2);
-  ctx.scale(flags & 0x40 ? -1 : 1, flags & 0x20 ? -1 : 1);
-  ctx.drawImage(input, -input.width / 2, -input.height / 2);
-  const art = { image, pixels: ctx.getImageData(0, 0, image.width, image.height).data };
-  variants.set(key, art);
-  return art;
-}
 
 function spriteBox(object) {
   if (object.block) {
@@ -154,57 +103,8 @@ function rotatedBlockArt(block, flags = 0) {
   return art;
 }
 
-function opacityWeight(effect) {
-  const alpha = opacity[effect & 7];
-  return alpha === 255 ? 1 : ((alpha >> 3) + 1) / 32;
-}
-
 function drawObject(ctx, object, minX) {
-  const { art, x, y, width, height } = spriteBox(object);
-  const left = Math.max(x, minX, 0);
-  const top = Math.max(y, 0);
-  const right = Math.min(x + width, ctx.canvas.width);
-  const bottom = Math.min(y + height, ctx.canvas.height);
-  if (left >= right || top >= bottom) return;
-  const span = right - left;
-  const depth = bottom - top;
-  if (!object.effect) {
-    ctx.drawImage(art.image, left - x, top - y, span, depth, left, top, span, depth);
-    return;
-  }
-  const background = ctx.getImageData(left, top, span, depth);
-  const mode = object.effect >> 3;
-  const strength = opacityWeight(object.effect);
-  for (let row = 0; row < depth; row++) {
-    for (let column = 0; column < span; column++) {
-      const ix = 4 * ((top - y + row) * width + left - x + column);
-      const coverageStrength = strength * art.pixels[ix + 3] / 255;
-      if (!coverageStrength) continue;
-      const dest = 4 * (row * span + column);
-      const backdrop = background.data[dest + 3] / 255;
-      const coverage = coverageStrength + backdrop * (1 - coverageStrength);
-      for (let color = 0; color < 3; color++) {
-        const src5 = art.pixels[ix + color] >> 3;
-        const dst5 = background.data[dest + color] >> 3;
-        const blend = mode < 16 ? blendTable[mode * 1024 + 32 * src5 + dst5] : src5;
-        if (backdrop === 1) {
-          const result = Math.floor(blend * coverageStrength + dst5 * (1 - coverageStrength));
-          background.data[dest + color] = Math.round(result * 255 / 31);
-        } else {
-          const source = art.pixels[ix + color] * (1 - backdrop) + blend * 255 / 31 * backdrop;
-          const prior = background.data[dest + color] * backdrop;
-          background.data[dest + color] = Math.round((source * coverageStrength + prior * (1 - coverageStrength)) / coverage);
-        }
-      }
-      background.data[dest + 3] = Math.round(coverage * 255);
-    }
-  }
-  ctx.putImageData(background, left, top);
-}
-
-function readObject(record, layer) {
-  const [flags, effect, extra, sprite, x, y] = record;
-  return { sprite, layer, x, y, flags, effect, extra };
+  mapArt.drawObjectArt(ctx, object, minX, spriteBox(object));
 }
 
 const view = $("canvas");
@@ -280,23 +180,11 @@ function translated(object, limit) {
 }
 
 function drawTile(ctx, x, y, code, attribute, bankOverride) {
-  if (code === 255) return;
-  const bank = bankOverride ?? data.banks[(attribute >> 2) & 3];
-  ctx.drawImage(tileArt(bank, code), x * TILE, y * TILE);
+  mapArt.drawTile(ctx, x, y, code, attribute, data.banks, bankOverride);
 }
 
 function makeOriginal(transparent = false) {
-  const canvas = makeCanvas(data.width * TILE, data.height * TILE);
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!transparent) {
-    ctx.fillStyle = "#0e1418";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  for (let i = 0; i < baseTiles.length; i++) {
-    drawTile(ctx, i % data.width, Math.floor(i / data.width), baseTiles[i], baseAttributes[i]);
-  }
-  for (const object of baseObjects) drawObject(ctx, object, 0);
-  return canvas;
+  return mapArt.compose(data, baseTiles, baseAttributes, baseObjects, transparent);
 }
 
 function drawResult(ctx = resultCtx, originalArt = original, design = draft) {
@@ -331,25 +219,10 @@ function drawResult(ctx = resultCtx, originalArt = original, design = draft) {
   ctx.drawImage(originalArt, x, y);
 }
 
-function hatchTile(ctx, x, y, decoration) {
-  ctx.fillRect(x, y, TILE, TILE);
-  ctx.moveTo(x + 2, y + (decoration ? 2 : 14));
-  ctx.lineTo(x + 14, y + (decoration ? 14 : 2));
-}
-
 function baseHatch(strong = false) {
   if (!strong && originalHatch) return originalHatch;
   const canvas = makeCanvas(original.width, original.height);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = strong ? "rgba(0, 0, 0, .66)" : "rgba(14, 22, 29, .48)";
-  ctx.strokeStyle = strong ? "rgba(244, 249, 253, .92)" : "rgba(230, 242, 252, .66)";
-  ctx.beginPath();
-  for (let i = 0; i < baseAttributes.length; i++) {
-    if (!PASSABLE_TILE_ATTRIBUTES.has(baseAttributes[i] >> 4)) {
-      hatchTile(ctx, (i % data.width) * TILE, Math.floor(i / data.width) * TILE, false);
-    }
-  }
-  ctx.stroke();
+  paintBaseHatch(canvas.getContext("2d"), data, baseAttributes, strong);
   if (!strong) originalHatch = canvas;
   return canvas;
 }
@@ -974,18 +847,6 @@ function setTool(next) {
   requestDraw();
 }
 
-let assetLibrary;
-
-function loadLibrary() {
-  if (!assetLibrary) {
-    assetLibrary = Promise.all([
-      Promise.all(Object.entries(DATA.banks).map(async ([key, [,url]]) => [key, await loadImage(terrainImages, key, url)])),
-      Promise.all(Object.entries(DATA.sprites).map(async ([key,url]) => [key, await loadImage(spriteImages, key, url)])),
-    ]).catch((error) => { assetLibrary = undefined; throw error; });
-  }
-  return assetLibrary;
-}
-
 async function openArea(id, imported, mode = "draft") {
   const next = DATA.maps[id];
   if (!next) throw new Error("Area tidak ditemukan.");
@@ -1020,7 +881,7 @@ async function openArea(id, imported, mode = "draft") {
   updateRouteLists();
   baseTiles = byteArray(data.tiles);
   baseAttributes = byteArray(data.attributes);
-  baseObjects = data.objects.flatMap((entries, layer) => entries.map((record) => readObject(record, layer)));
+  baseObjects = mapArt.readObjects(data);
   original = makeOriginal();
   originalHatch = undefined;
   hudMinimap = undefined;
@@ -1835,80 +1696,13 @@ function deleteObject() {
   });
 }
 
-function download(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function referencePng() {
   const limit = bounds(draft.padding);
-  const scale = 2;
-  const step = TILE * scale;
-  const left = 54;
-  const top = 111;
-  const width = result.width * scale;
-  const height = result.height * scale;
-  const canvas = makeCanvas(width + left + 14, height + top + 14);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#151c24";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(result, left, top, width, height);
-  ctx.save();
-  ctx.translate(left, top);
-  ctx.scale(scale, scale);
-  drawDraftHatch(ctx, limit, draft, true);
-  ctx.restore();
-
-  ctx.strokeStyle = "#e0eaf570";
-  ctx.beginPath();
-  for (let x = 0; x <= limit.width; x++) {
-    ctx.moveTo(left + x * step + .5, top - 5);
-    ctx.lineTo(left + x * step + .5, top + height);
-  }
-  for (let y = 0; y <= limit.height; y++) {
-    ctx.moveTo(left - 5, top + y * step + .5);
-    ctx.lineTo(left + width, top + y * step + .5);
-  }
-  ctx.stroke();
-
-  ctx.strokeStyle = "#ffd18b";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([8, 5]);
-  ctx.strokeRect(left - limit.left * step + 1, top - limit.top * step + 1,
-    data.width * step - 2, data.height * step - 2);
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = "#f2f6fc";
-  ctx.font = "bold 17px system-ui, sans-serif";
-  ctx.fillText(t("Area {area}", {area}), 14, 23, canvas.width - 28);
-  ctx.font = "13px system-ui, sans-serif";
-  ctx.fillText(t("X {width} × Y {height} tile · {px} × {py} px", {
-    width:limit.width, height:limit.height, px:result.width, py:result.height,
-  }), 14, 43, canvas.width - 28);
-  ctx.fillStyle = "#ffd18b";
-  ctx.fillText(t("Garis putus-putus: batas peta asli · X0 Y0 di sudut kiri atas peta asli"),
-    14, 62, canvas.width - 28);
-  ctx.fillStyle = "#e1eaf4";
-  ctx.fillText(t("Arsir / penghalang asli · \\ perluasan dekoratif"), 14, 81, canvas.width - 28);
-
-  ctx.font = "bold 13px ui-monospace, monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("X", left - 20, top - 10);
-  ctx.fillText("Y", 15, top + 20);
-  for (let x = 0; x < limit.width; x++) {
-    ctx.fillStyle = x + limit.left === 0 ? "#ffd18b" : "#e1eaf4";
-    ctx.fillText(String(x + limit.left), left + (x + .5) * step, top - 10, step - 3);
-  }
-  for (let y = 0; y < limit.height; y++) {
-    ctx.fillStyle = y + limit.top === 0 ? "#ffd18b" : "#e1eaf4";
-    ctx.fillText(String(y + limit.top), left - 18, top + (y + .5) * step + 4, 27);
-  }
-  return canvas;
+  return window.blueprintPng.referencePng({
+    art: result, limit, map: data, area, t,
+    paintHatch: (ctx) => drawDraftHatch(ctx, limit, draft, true),
+    hasExtension: limit.width !== data.width || limit.height !== data.height,
+  });
 }
 
 const previewDialog = $("preview");
@@ -2765,7 +2559,7 @@ for (const [id, annotated] of [["png", false], ["png-reference", true]]) {
     const name = t(draftMode === "alternative" ? "alternatif-editan" : "rancangan");
     const filename = `hl4-area-${area}-${name}${annotated ? "-grid" : ""}.png`;
     const canvas = annotated ? referencePng() : result;
-    canvas.toBlob((blob) => { if (blob) download(blob, filename); }, "image/png");
+    downloadPng(canvas, filename).catch(() => status("Gagal mengunduh PNG."));
   });
 }
 $("import").addEventListener("click", () => $("import-file").click());
