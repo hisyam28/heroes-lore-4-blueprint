@@ -43,6 +43,11 @@
     .coverage [data-needed] { color: var(--gate); }
     .coverage .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .coverage .button { border-color: var(--selection); color: var(--selection); }
+    .bulk-options { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 4px; }
+    .bulk-options legend { padding: 0 4px; font-weight: 600; }
+    .bulk-options .actions { align-items: end; }
+    .bulk-options .field, .bulk-options select { min-width: 0; }
+    .bulk-options p { margin-top: 8px; }
     .coverage-opening { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
     .coverage details { border-top: 1px solid var(--border); padding-top: 10px; }
     .coverage summary { cursor: pointer; width: max-content; max-width: 100%; font-weight: 600; }
@@ -136,6 +141,29 @@
       <a class="button" id="coverage-preview" href="editor.html?preview=device#003">Cek di kamera perangkat</a>
       <a class="button" id="coverage-alternative" href="editor.html?preview=device&amp;design=alternative#003" hidden>Lihat alternatif</a>
     </div>
+    <fieldset class="bulk-options">
+      <legend>Unduh massal area rekomendasi</legend>
+      <div class="actions">
+        <label class="field">Isi paket
+          <select id="bulk-scope">
+            <option value="both">Peta asli dan hasil rekomendasi</option>
+            <option value="original">Peta asli</option>
+            <option value="recommended">Hasil rekomendasi</option>
+          </select>
+        </label>
+        <label class="field">Format gambar
+          <select id="bulk-images">
+            <option value="plain">PNG polos</option>
+            <option value="shaded">PNG berarsir + penggaris</option>
+            <option value="both">Kedua jenis PNG</option>
+            <option value="json">JSON saja</option>
+          </select>
+        </label>
+        <button id="bulk-download" type="button">Unduh ZIP</button>
+      </div>
+      <p id="bulk-count" class="muted"></p>
+      <p id="bulk-status" role="status" hidden></p>
+    </fieldset>
     <nav class="coverage-opening" aria-label="Prioritas peta pembuka">
       <strong>Prioritas peta pembuka</strong>
       <div id="coverage-opening" class="coverage-opening"></div>
@@ -205,6 +233,8 @@
   <script src="editor-data.js"></script>
   <script src="blueprint-map-art.js"></script>
   <script src="blueprint-png.js"></script>
+  <script src="blueprint-zip.js"></script>
+  <script src="blueprint-bulk.js"></script>
   <script>
   (() => {
     const get = (id) => document.getElementById(id);
@@ -240,6 +270,10 @@
     function cameraWidth() {
       const [width, height] = coverageDevice.value.split("x").map(Number);
       return coverage.landscapeWidth(width, height);
+    }
+
+    function recommendedAreas() {
+      return coverage.rankedMaps(maps, cameraWidth()).filter(plan => plan.total > 0);
     }
 
     function coveragePreviewLink(id, options = {}) {
@@ -280,6 +314,8 @@
         amount.textContent = target[side] ? `+${target[side]}` : "0";
         amount.toggleAttribute("data-needed", target[side] > 0);
       }
+      const count = recommendedAreas().length;
+      get("bulk-count").textContent = t("{count} area sesuai perangkat terpilih. ZIP menyertakan JSON.", {count});
       updateCoverageLinks();
     }
 
@@ -473,6 +509,33 @@
         }
       });
     }
+    const bulkDownload = get("bulk-download");
+    bulkDownload.addEventListener("click", async () => {
+      const scope = get("bulk-scope").value;
+      const imageFormat = get("bulk-images").value;
+      const camera = {width:cameraWidth(), height:240};
+      const device = coverageDevice.value;
+      const plans = recommendedAreas();
+      const status = get("bulk-status");
+      const lang = language.current;
+      bulkDownload.disabled = true;
+      status.hidden = false;
+      const progress = (index, total) => language.setMessage(status,
+        total === undefined ? "Menyusun arsip ZIP…" : "Menyiapkan area {index} dari {total}…", {index, total});
+      try {
+        const archive = await window.blueprintBulk.archive({
+          plans, alternatives, camera, target:coverage.planningSize(camera.width), device, scope, imageFormat,
+          t: (key, values) => t(key, values, lang), progress,
+        });
+        window.blueprintPng.download(archive, `hl4-perluasan-${device}-${scope}-${imageFormat}.zip`);
+        language.setMessage(status, "ZIP untuk {count} area siap diunduh.", {count:plans.length});
+      } catch (error) {
+        console.error(error);
+        language.setMessage(status, "Gagal membuat ZIP. Coba lagi.");
+      } finally {
+        bulkDownload.disabled = false;
+      }
+    });
     coverageDevice.addEventListener("change", () => {
       updateCoverageArea();
       renderCoverageList();

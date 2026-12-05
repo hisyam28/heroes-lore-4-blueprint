@@ -101,12 +101,30 @@ window.blueprintPng = (() => {
     ctx.stroke();
   }
 
-  function downloadPng(canvas, filename) {
+  function paintExtensionHatch(ctx, limit, tiles, strong = false) {
+    ctx.fillStyle = strong ? "rgba(22, 12, 3, .68)" : "rgba(117, 75, 26, .22)";
+    ctx.strokeStyle = strong ? "#ffd18b" : "rgba(255, 207, 131, .82)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < tiles.length; i++) {
+      const tile = tiles[i];
+      if (tile && tile[0] !== 255) {
+        hatchTile(ctx, (i % limit.width) * TILE, Math.floor(i / limit.width) * TILE, true);
+      }
+    }
+    ctx.stroke();
+  }
+
+  function pngBlob(canvas) {
     return new Promise(resolve => canvas.toBlob(resolve, "image/png")).then((blob) => {
       if (!blob) throw new Error("PNG encoding failed");
-      download(blob, filename);
+      return blob;
     });
   }
 
-  return {download, downloadPng, referencePng, paintBaseHatch, hatchTile};
+  async function downloadPng(canvas, filename) {
+    download(await pngBlob(canvas), filename);
+  }
+
+  return {download, downloadPng, pngBlob, referencePng, paintBaseHatch, paintExtensionHatch};
 })();

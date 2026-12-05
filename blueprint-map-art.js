@@ -134,6 +134,11 @@ window.blueprintMapArt = (() => {
     ctx.drawImage(tileArt(bank, code), x * TILE, y * TILE);
   }
 
+  function spriteBox(object) {
+    const art = spriteArt(object.sprite, object.flags);
+    const {width, height} = art.image;
+    return {art, x: object.x - Math.floor(width / 2), y: object.y - height, width, height};
+  }
 
   function compose(map, tiles, attributes, objects, transparent = false) {
     const canvas = makeCanvas(map.width * TILE, map.height * TILE);
@@ -146,25 +151,70 @@ window.blueprintMapArt = (() => {
       drawTile(ctx, i % map.width, Math.floor(i / map.width), tiles[i], attributes[i], map.banks);
     }
     for (const object of objects) {
-      const art = spriteArt(object.sprite, object.flags);
-      const {width, height} = art.image;
-      const x = object.x - Math.floor(width / 2);
-      drawObjectArt(ctx, object, 0, {art, x, y: object.y - height, width, height});
+      drawObjectArt(ctx, object, 0, spriteBox(object));
     }
     return canvas;
+  }
+
+  function bounds(padding, map) {
+    const right = map.width + padding.right;
+    const bottom = map.height + padding.bottom;
+    return {
+      left:-padding.left, top:-padding.top, right, bottom,
+      width:right + padding.left, height:bottom + padding.top,
+    };
+  }
+
+  function drawExpansion(ctx, map, source, baseObjects, {padding, tiles, objects}, getBox = spriteBox) {
+    const limit = bounds(padding, map);
+    const width = limit.width * TILE;
+    const height = limit.height * TILE;
+    if (ctx.canvas.width !== width || ctx.canvas.height !== height) {
+      ctx.canvas.width = width;
+      ctx.canvas.height = height;
+    }
+    ctx.clearRect(0, 0, width, height);
+    for (let index = 0; index < tiles.length; index++) {
+      const tile = tiles[index];
+      if (!tile) continue;
+      const [code, attribute, bank] = tile;
+      drawTile(ctx, index % limit.width, Math.floor(index / limit.width), code, attribute, map.banks, bank);
+    }
+    const dx = -limit.left * TILE;
+    const dy = -limit.top * TILE;
+    function drawAtOffset(object) {
+      drawObjectArt(ctx, object, 0, getBox({...object, x:object.x + dx, y:object.y + dy}));
+    }
+    for (let layer = 0; layer < 4; layer++) {
+      for (const object of baseObjects) {
+        if (object.layer !== layer) continue;
+        const {x, y, width, height} = getBox(object);
+        if (x < 0 || y < 0 || x + width > source.width || y + height > source.height) drawAtOffset(object);
+      }
+      for (const object of objects) {
+        if (object.layer === layer) drawAtOffset(object);
+      }
+    }
+    ctx.clearRect(dx, dy, source.width, source.height);
+    ctx.drawImage(source, dx, dy);
   }
 
   function readObjects(map) {
     return map.objects.flatMap((entries, layer) => entries.map((record) => readObject(record, layer)));
   }
 
+  function readArea(id) {
+    const map = DATA.maps[id];
+    return {map, attributes:byteArray(map.attributes), tiles:byteArray(map.tiles), objects:readObjects(map)};
+  }
+
   async function originalMap(id) {
     await loadLibrary();
-    const map = DATA.maps[id];
-    const attributes = byteArray(map.attributes);
-    return {map, attributes, art: compose(map, byteArray(map.tiles), attributes, readObjects(map))};
+    const source = readArea(id);
+    const {map, tiles, attributes, objects} = source;
+    return {...source, art:compose(map, tiles, attributes, objects)};
   }
 
   return {makeCanvas, byteArray, loadImage, tileArt, spriteArt, opacityWeight, drawObjectArt,
-    loadLibrary, drawTile, compose, readObjects, originalMap};
+    loadLibrary, compose, readObjects, readArea, originalMap, spriteBox, bounds, drawExpansion};
 })();

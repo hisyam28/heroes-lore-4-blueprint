@@ -19,7 +19,7 @@ const LAST_AREA_KEY = "hl4-blueprint-last-area";
 const SIDES = ["left", "right", "top", "bottom"];
 const $ = (id) => document.getElementById(id);
 const mapArt = window.blueprintMapArt;
-const {download, downloadPng, paintBaseHatch, hatchTile} = window.blueprintPng;
+const {download, downloadPng, paintBaseHatch, paintExtensionHatch} = window.blueprintPng;
 const {makeCanvas, byteArray, loadImage, tileArt, spriteArt, opacityWeight, loadLibrary} = mapArt;
 const renderedBlocks = new WeakMap();
 const blockSources = new WeakMap();
@@ -46,9 +46,7 @@ function spriteBox(object) {
     const art = rotatedBlockArt(object.block, object.flags);
     return { art, x:object.x, y:object.y, width:art.image.width, height:art.image.height };
   }
-  const art = spriteArt(object.sprite, object.flags);
-  const x = object.x - Math.floor(art.image.width / 2);
-  return { art, x, y: object.y - art.image.height, width: art.image.width, height: art.image.height };
+  return mapArt.spriteBox(object);
 }
 
 function objectInExtension(object, limit, map = data) {
@@ -155,12 +153,7 @@ let spaceHeld = false;
 let manualCamera = false;
 
 function bounds(padding, map = data) {
-  return {
-    left: -padding.left, top: -padding.top,
-    right: map.width + padding.right, bottom: map.height + padding.bottom,
-    width: map.width + padding.left + padding.right,
-    height: map.height + padding.top + padding.bottom,
-  };
+  return mapArt.bounds(padding, map);
 }
 
 function isOriginalTile(x, y, map = data) {
@@ -179,44 +172,13 @@ function translated(object, limit) {
   return {...object, x: object.x - limit.left * TILE, y: object.y - limit.top * TILE};
 }
 
-function drawTile(ctx, x, y, code, attribute, bankOverride) {
-  mapArt.drawTile(ctx, x, y, code, attribute, data.banks, bankOverride);
-}
-
 function makeOriginal(transparent = false) {
   return mapArt.compose(data, baseTiles, baseAttributes, baseObjects, transparent);
 }
 
 function drawResult(ctx = resultCtx, originalArt = original, design = draft) {
   if (!ready) return;
-  const surface = ctx.canvas;
-  const limit = bounds(design.padding);
-  const width = limit.width * TILE;
-  const height = limit.height * TILE;
-  if (surface.width !== width || surface.height !== height) {
-    surface.width = width;
-    surface.height = height;
-  }
-  ctx.clearRect(0, 0, width, height);
-  for (let i = 0; i < design.tiles.length; i++) {
-    const tile = design.tiles[i];
-    if (tile) drawTile(ctx, i % limit.width, Math.floor(i / limit.width), ...tile);
-  }
-  for (let layer = 0; layer < 4; layer++) {
-    for (const object of baseObjects) {
-      if (object.layer !== layer) continue;
-      const box = spriteBox(object);
-      if (box.x >= 0 && box.y >= 0 && box.x + box.width <= original.width && box.y + box.height <= original.height) continue;
-      drawObject(ctx, translated(object, limit), 0);
-    }
-    for (const object of design.objects) {
-      if (object.layer === layer) drawObject(ctx, translated(object, limit), 0);
-    }
-  }
-  const x = -limit.left * TILE;
-  const y = -limit.top * TILE;
-  ctx.clearRect(x, y, originalArt.width, originalArt.height);
-  ctx.drawImage(originalArt, x, y);
+  mapArt.drawExpansion(ctx, data, originalArt, baseObjects, design, spriteBox);
 }
 
 function baseHatch(strong = false) {
@@ -230,17 +192,7 @@ function baseHatch(strong = false) {
 function drawDraftHatch(ctx, limit, design = draft, strong = false) {
   ctx.save();
   ctx.drawImage(baseHatch(strong), -limit.left * TILE, -limit.top * TILE);
-  ctx.fillStyle = strong ? "rgba(22, 12, 3, .68)" : "rgba(117, 75, 26, .22)";
-  ctx.strokeStyle = strong ? "#ffd18b" : "rgba(255, 207, 131, .82)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 0; i < design.tiles.length; i++) {
-    const tile = design.tiles[i];
-    if (tile && tile[0] !== 255) {
-      hatchTile(ctx, (i % limit.width) * TILE, Math.floor(i / limit.width) * TILE, true);
-    }
-  }
-  ctx.stroke();
+  paintExtensionHatch(ctx, limit, design.tiles, strong);
   ctx.restore();
 }
 
