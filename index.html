@@ -61,6 +61,16 @@
     .coverage a[aria-current="true"] { color: var(--gate); }
     .coverage .row-alternative { display: inline-block; margin-left: 8px; font-size: .85em; font-weight: 400; }
     .layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) 280px; }
+    .area-use { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+    .area-use h2 { font-size: 1.13rem; }
+    .area-use h3 { font-size: 1rem; margin: 0; }
+    .area-use-links { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+    .area-use summary { cursor: pointer; }
+    #area-use-scene-ids { overflow-wrap: anywhere; }
+    #area-use-gallery figure { margin: 8px 0 0; }
+    #area-use-gallery img { display: block; width: 100%; max-width: 900px; height: auto; border-radius: 4px; }
+    #area-use-gallery select { max-width: 100%; }
+    #area-use-caption { margin-top: 4px; }
     .toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
     .field { display: grid; gap: 4px; min-width: 0; flex: 1 1 210px; }
     select, button, input[type="text"], a.button {
@@ -199,6 +209,27 @@
       </div>
       <p class="details" id="download-status" role="status" hidden></p>
       <p class="details" id="dimensions" aria-live="polite"></p>
+      <section class="area-use" aria-labelledby="area-use-title">
+        <h2 id="area-use-title"></h2>
+        <p id="area-use-summary"></p>
+        <p id="area-use-story" hidden></p>
+        <p id="area-use-actors" class="muted" hidden></p>
+        <p hidden>Masuk dari <span id="area-use-entries" class="area-use-links"></span></p>
+        <p hidden>Keluar menuju <span id="area-use-exits" class="area-use-links"></span></p>
+        <details id="area-use-scripts">
+          <summary>Skrip 469 yang memakai peta ini</summary>
+          <p id="area-use-scene-ids" class="muted"></p>
+        </details>
+        <h3>Tangkapan adegan</h3>
+        <p id="area-use-photo-status" class="muted" role="status"></p>
+        <div id="area-use-gallery" hidden>
+          <label>Adegan <select id="area-use-capture"></select></label>
+          <figure>
+            <img id="area-use-photo" alt="" decoding="async">
+            <figcaption id="area-use-caption" class="muted"></figcaption>
+          </figure>
+        </div>
+      </section>
       <div class="viewport">
         <div class="map">
           <img id="picture" alt="">
@@ -235,6 +266,7 @@
   <script src="blueprint-png.js"></script>
   <script src="blueprint-zip.js"></script>
   <script src="blueprint-bulk.js"></script>
+  <script src="blueprint-area-use.js"></script>
   <script>
   (() => {
     const get = (id) => document.getElementById(id);
@@ -436,6 +468,7 @@
     function showArea(id) {
       updateEditorLinks(id);
       current = maps[id];
+      window.blueprintAreaUse.show(current, maps);
       updateCoverageArea();
       selected = undefined;
       attributes = atob(current.attributes);
@@ -456,7 +489,7 @@
       get("copy").disabled = true;
       get("copy").textContent = t("Salin koordinat");
       get("selection-detail").textContent = "";
-      get("gate-detail").textContent = current.gates.length ? "" : t("Belum ada penanda pada area ini.");
+      get("gate-detail").textContent = current.gates.length ? "" : t("Penanda transisi belum ada pada gambar atlas.");
       gates.replaceChildren();
       for (const gate of current.gates) {
         const li = document.createElement("li");
