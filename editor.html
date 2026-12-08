@@ -11,6 +11,9 @@
   <script src="editor-data.js" defer></script>
   <script src="blueprint-map-art.js" defer></script>
   <script src="blueprint-png.js" defer></script>
+  <script src="blueprint-zip.js" defer></script>
+  <script src="blueprint-bulk.js" defer></script>
+  <script src="blueprint-drafts.js" defer></script>
   <script src="editor-469-scenes.js" defer></script>
   <script src="editor.js" defer></script>
 </head>
@@ -19,6 +22,10 @@
     <div>
       <a id="back" href="index.html#003">← Blueprint</a>
       <h1>Editor perluasan peta</h1>
+      <p id="draft-area-count" class="draft-area-count hint" aria-live="polite" hidden>
+        <span id="areas-edited"></span>
+        <span id="areas-unedited"></span>
+      </p>
     </div>
     <div class="actions">
       <label class="language-picker">Bahasa
@@ -28,13 +35,36 @@
       <button id="open-alternative" type="button" hidden>Lihat alternatif</button>
       <button id="import" type="button">Buka JSON</button>
       <input id="import-file" type="file" accept=".json,application/json" hidden>
+      <button id="download-edited-json" class="primary" type="button" aria-describedby="edited-json-status">Unduh semua JSON yang diedit</button>
+      <button id="open-drafts" type="button">Opsi unduhan rancangan</button>
       <button id="png" type="button">Unduh PNG polos</button>
       <button id="png-reference" type="button">Unduh PNG berarsir + penggaris</button>
       <button id="json" type="button">Unduh JSON</button>
       <button id="save" class="primary" type="button" disabled>Simpan rancangan</button>
       <span id="save-state" class="hint" role="status">Memuat rancangan…</span>
+      <span id="edited-json-status" class="hint" role="status" hidden></span>
     </div>
   </header>
+  <dialog id="drafts-export" aria-labelledby="drafts-title">
+    <header class="actions">
+      <h2 id="drafts-title">Unduh semua rancangan saya</h2>
+      <form method="dialog"><button type="submit">Tutup</button></form>
+    </header>
+    <p class="hint">Editor menyimpan perubahan otomatis per area di browser ini.</p>
+    <p id="drafts-count" role="status"></p>
+    <div class="actions">
+      <label>Isi ZIP
+        <select id="drafts-images">
+          <option value="json">JSON saja</option>
+          <option value="plain">JSON + PNG polos</option>
+          <option value="shaded">JSON + PNG berarsir dan penggaris</option>
+          <option value="both">JSON + kedua jenis PNG</option>
+        </select>
+      </label>
+      <button id="drafts-download" class="primary" type="button" disabled>Unduh ZIP</button>
+    </div>
+    <p id="drafts-status" role="status" hidden></p>
+  </dialog>
   <main>
     <div class="map-settings">
       <label class="area-field">Area <select id="area"></select></label>

@@ -11,9 +11,10 @@ const TILE = 16;
 const DECORATION = 0x60;
 const PASSABLE_TILE_ATTRIBUTES = new Set([0, 7, 8, 9, 10]);
 const MAX_WIDTH = 127;
-const SCHEMA = "hl4-blueprint-extension-v3";
-const PREVIOUS_SCHEMA = "hl4-blueprint-extension-v2";
-const ROTATED_SCHEMA = "hl4-blueprint-extension-v4";
+const draftStore = window.blueprintDrafts;
+const {current:SCHEMA, previous:PREVIOUS_SCHEMA, rotated:ROTATED_SCHEMA} = draftStore;
+const pendingDrafts = new Map();
+const customizedKeys = new Set();
 const BLOCK_SPRITE = -1;
 const LAST_AREA_KEY = "hl4-blueprint-last-area";
 const SIDES = ["left", "right", "top", "bottom"];
@@ -431,31 +432,42 @@ function validateDraft(input, map) {
 }
 
 function status(message, values) { language.setMessage($("status"), message, values); }
-function storageKey(id, mode = "draft") {
-  return mode === "alternative" ? `${SCHEMA}:alternative:${id}` : `${SCHEMA}:${id}`;
-}
-
 function saveState(state, message, values) {
   const output = $("save-state");
   output.dataset.state = state;
   language.setMessage(output, message, values);
 }
 
-function persist() {
+async function persist() {
   if (!ready) return;
+  const id = area;
+  const mode = draftMode;
+  const key = draftStore.key(id, mode);
+  const design = exportDraft();
+  const customized = draftStore.hasEdits(design, mode === "alternative" ? ALTERNATIVES[id] : undefined);
+  const snapshot = {content:JSON.stringify(design)};
+  pendingDrafts.set(key, snapshot);
+  saveState("saving", "Menyimpan perubahan…");
   try {
-    localStorage.setItem(storageKey(area, draftMode), JSON.stringify(exportDraft()));
-    saveState("saved", draftMode === "alternative"
-      ? "Alternatif editan Area {area} tersimpan di browser." : "Area {area} tersimpan di browser.", {area});
+    await draftStore.save(id, mode, snapshot.content);
+    await customizationReady;
+    if (customized !== customizedKeys.has(key)) {
+      if (customized) customizedKeys.add(key);
+      else customizedKeys.delete(key);
+      paintCustomizedAreas();
+      paintDraftCounts();
+    }
+    if (pendingDrafts.get(key) !== snapshot) return;
+    pendingDrafts.delete(key);
+    if (ready && id === area && mode === draftMode) {
+      saveState("saved", mode === "alternative"
+        ? "Alternatif editan Area {area} tersimpan di browser." : "Area {area} tersimpan di browser.", {area:id});
+    }
   } catch {
-    saveState("error", "Gagal menyimpan. Unduh JSON untuk cadangan.");
+    if (ready && id === area && mode === draftMode && pendingDrafts.get(key) === snapshot) {
+      saveState("error", "Gagal menyimpan. Unduh JSON untuk cadangan.");
+    }
   }
-}
-
-function loadSavedDraft(id, map, mode) {
-  const saved = localStorage.getItem(storageKey(id, mode))
-    ?? (mode === "draft" ? localStorage.getItem(PREVIOUS_SCHEMA + ":" + id) : null);
-  return saved === null ? undefined : validateDraft(JSON.parse(saved), map);
 }
 
 function updateMeta() {
@@ -802,6 +814,8 @@ function setTool(next) {
 async function openArea(id, imported, mode = "draft") {
   const next = DATA.maps[id];
   if (!next) throw new Error("Area tidak ditemukan.");
+  const proposed = ALTERNATIVES[id];
+  const nextMode = mode === "alternative" && proposed?.sourceMapSha256 === next.sha256 ? mode : "draft";
   const turn = ++request;
   ready = false;
   blockSelection = undefined;
@@ -817,17 +831,20 @@ async function openArea(id, imported, mode = "draft") {
   for (const button of [$("png"), $("png-reference"), $("json"), $("save")]) button.disabled = true;
   saveState("loading", "Memuat rancangan…");
   status("Memuat peta…");
-  const [loadedTiles, loadedSprites] = await loadLibrary();
+  const [[loadedTiles, loadedSprites], stored] = await Promise.all([
+    loadLibrary(),
+    imported ? null : draftStore.load(id, nextMode)
+      .then(content => ({content}), error => ({error})),
+  ]);
   if (turn !== request) return;
   area = id;
   data = next;
   tileAssets = Object.fromEntries(loadedTiles);
   sprites = Object.fromEntries(loadedSprites);
-  const proposed = ALTERNATIVES[id];
   alternativeDraft = proposed?.sourceMapSha256 === data.sha256 ? validateDraft(proposed, data) : undefined;
   $("open-alternative").hidden = !alternativeDraft;
   $("draft-mode-field").hidden = !alternativeDraft;
-  draftMode = alternativeDraft && mode === "alternative" ? mode : "draft";
+  draftMode = nextMode;
   const editingAlternative = draftMode === "alternative";
   $("draft-mode").value = draftMode;
   updateRouteLists();
@@ -847,10 +864,13 @@ async function openArea(id, imported, mode = "draft") {
     draft = imported;
   } else {
     try {
-      const saved = loadSavedDraft(id, data, draftMode);
-      if (saved) {
-        draft = saved;
-        saveState("saved", editingAlternative
+      const outstanding = pendingDrafts.get(draftStore.key(id, draftMode));
+      if (stored.error && !outstanding) throw stored.error;
+      const content = outstanding?.content ?? stored.content;
+      if (content !== null) {
+        draft = validateDraft(JSON.parse(content), data);
+        if (outstanding) saveState("error", "Belum tersimpan. Simpan lagi atau unduh JSON.");
+        else saveState("saved", editingAlternative
           ? "Alternatif editan Area {area} dibuka kembali." : "Rancangan Area {area} dibuka kembali.", {area:id});
       } else {
         saveState("empty", editingAlternative
@@ -872,6 +892,7 @@ async function openArea(id, imported, mode = "draft") {
   stamp = { sprite: data.sprites.includes(53) ? 53 : data.sprites[0], flags: 0, layer: 2, effect: 0, extra: 255 };
   for (const side of SIDES) $("pad-" + side).max = MAX_WIDTH;
   $("area").value = id;
+  markCustomizedSelection($("area"));
   $("back").href = language.link("index.html", "#" + id);
   $("catalog").value = "area";
   $("asset-search").value = "";
@@ -2167,6 +2188,7 @@ function openPreview(mode, preferAlternative = previewDialog.open && $("preview-
   $("preview-design-field").hidden = !alternativeDraft;
   $("preview-design").value = preferAlternative && alternativeDraft ? "alternative" : "draft";
   $("preview-area-select").value = area;
+  markCustomizedSelection($("preview-area-select"));
   $("preview-title").textContent = t("Pratinjau Area {area}", {area});
   $("preview-scene").replaceChildren(new Option(t("Semua adegan"), ""),
     ...data.scenes.map((id) => new Option(id, id)));
@@ -2298,18 +2320,56 @@ for (const [id, map] of Object.entries(DATA.maps).sort(([a], [b]) => a.localeCom
   if (!groups.has(map.names[0])) groups.set(map.names[0], []);
   groups.get(map.names[0]).push([id, map.names[1]]);
 }
+const areaMenus = [$("area"), $("preview-area-select")];
+const isCustomized = (id) => customizedKeys.has(draftStore.key(id, "draft"))
+  || customizedKeys.has(draftStore.key(id, "alternative"));
+
+function markCustomizedSelection(menu) {
+  menu.toggleAttribute("data-customized", isCustomized(menu.value));
+}
+
+function paintCustomizedAreas() {
+  for (const menu of areaMenus) {
+    for (const option of menu.options) {
+      const customized = isCustomized(option.value);
+      option.toggleAttribute("data-customized", customized);
+      option.textContent = option.dataset.label + (customized ? ` · ${t("Diedit")}` : "");
+    }
+    markCustomizedSelection(menu);
+  }
+}
+
+function paintDraftCounts() {
+  const ids = Object.keys(DATA.maps);
+  const edited = ids.filter(isCustomized).length;
+  language.setMessage($("areas-edited"), "{count} area diedit", {count:edited});
+  language.setMessage($("areas-unedited"), "{count} area belum diedit", {count:ids.length - edited});
+  $("draft-area-count").hidden = false;
+}
+
+const customizationReady = draftStore.customized(DATA.maps, ALTERNATIVES).then(entries => {
+  for (const {id, mode} of entries) customizedKeys.add(draftStore.key(id, mode));
+  paintCustomizedAreas();
+  paintDraftCounts();
+}).catch(error => console.warn("Could not read the customization status.", error));
+
 function localizeAreaMenus() {
   const mapGroups = [...groups].map(([label, entries]) => {
     const group = document.createElement("optgroup");
     group.label = language.names([label])[0];
-    for (const [id, name] of entries) group.append(new Option(id + " · " + language.names([name])[0], id));
+    for (const [id, name] of entries) {
+      const label = id + " · " + language.names([name])[0];
+      const option = new Option(label, id);
+      option.dataset.label = label;
+      group.append(option);
+    }
     return group;
   });
-  for (const id of ["area", "preview-area-select"]) {
-    const menu = $(id);
+  for (const menu of areaMenus) {
     menu.replaceChildren(...mapGroups.map((group) => group.cloneNode(true)));
     if (area) menu.value = area;
   }
+  paintCustomizedAreas();
 }
 
 $("area").addEventListener("change", () => openArea($("area").value, undefined, draftMode).catch((error) => status(error.message)));
@@ -2497,6 +2557,73 @@ $("delete").addEventListener("click", deleteObject);
 $("undo").addEventListener("click", () => restore(past, future));
 $("redo").addEventListener("click", () => restore(future, past));
 $("save").addEventListener("click", persist);
+
+const draftsDialog = $("drafts-export");
+const draftsDownload = $("drafts-download");
+const draftsStatus = $("drafts-status");
+function collectDrafts() {
+  const pending = new Map([...pendingDrafts].map(([key, {content}]) => [key, content]));
+  return draftStore.collect(DATA.maps, ALTERNATIVES, pending);
+}
+window.blueprintBulk.bindDraftJsonDownload($("download-edited-json"), $("edited-json-status"), collectDrafts);
+
+function showDraftCount(entries) {
+  const areas = new Set(entries.map(({id}) => id)).size;
+  language.setMessage($("drafts-count"), areas
+    ? "{count} rancangan dari {areas} area siap diunduh." : "Belum ada rancangan yang dikerjakan.",
+  {count:entries.length, areas});
+}
+
+async function openDrafts() {
+  if (draftsDialog.open) return;
+  draftsDialog.showModal();
+  if (draftsDialog.dataset.downloading) return;
+  draftsDownload.disabled = true;
+  draftsStatus.hidden = true;
+  language.setMessage($("drafts-count"), "Membaca rancangan yang tersimpan…");
+  try {
+    const entries = await collectDrafts();
+    showDraftCount(entries);
+    draftsDownload.disabled = !entries.length;
+  } catch {
+    language.setMessage($("drafts-count"), "Rancangan di browser gagal dibaca.");
+  }
+}
+
+$("open-drafts").addEventListener("click", openDrafts);
+draftsDownload.addEventListener("click", async () => {
+  const imageFormat = $("drafts-images").value;
+  const lang = language.current;
+  let entries;
+  draftsDialog.dataset.downloading = "true";
+  draftsDownload.disabled = true;
+  draftsStatus.hidden = false;
+  const progress = (index, total) => language.setMessage(draftsStatus,
+    total === undefined ? "Menyusun arsip ZIP…" : "Menyiapkan rancangan {index} dari {total}…", {index, total});
+  try {
+    entries = await collectDrafts();
+    showDraftCount(entries);
+    if (!entries.length) {
+      draftsStatus.hidden = true;
+      return;
+    }
+    const {zip, skippedImages} = await window.blueprintBulk.archiveDrafts({
+      entries, imageFormat, validate:validateDraft, getBox:spriteBox,
+      t:(key, values) => t(key, values, lang), progress,
+    });
+    download(zip, `hl4-rancangan-saya-${imageFormat}.zip`);
+    language.setMessage(draftsStatus, skippedImages
+      ? "ZIP siap. {count} rancangan disertakan tanpa PNG."
+      : "ZIP untuk {count} rancangan siap diunduh.", {count:skippedImages || entries.length});
+  } catch (error) {
+    console.error(error);
+    language.setMessage(draftsStatus, "Gagal membuat ZIP. Coba lagi.");
+  } finally {
+    delete draftsDialog.dataset.downloading;
+    draftsDownload.disabled = entries?.length === 0;
+  }
+});
+
 $("json").addEventListener("click", () => {
   if (!ready) return;
   const content = JSON.stringify(exportDraft(), null, 2) + "\n";
@@ -2541,7 +2668,7 @@ $("import-file").addEventListener("change", async () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (!ready || event.target.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
+  if (!ready || draftsDialog.open || event.target.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
   const key = event.key.toLowerCase();
   const command = event.ctrlKey || event.metaKey;
   const singleKey = !command && !event.altKey && !event.shiftKey;
@@ -2642,7 +2769,12 @@ function openLinkedArea(id) {
       picker.dispatchEvent(new Event("change"));
     }
     const mode = params.get("preview");
-    if (["map", "device", "hud", "capture"].includes(mode)) openPreview(mode, params.get("design") === "alternative");
+    if (params.get("drafts") === "1") {
+      const url = new URL(location.href);
+      url.searchParams.delete("drafts");
+      history.replaceState(null, "", url);
+      openDrafts();
+    } else if (["map", "device", "hud", "capture"].includes(mode)) openPreview(mode, params.get("design") === "alternative");
     else if (previewDialog.open) openPreview();
   }).catch((error) => status(error.message));
 }

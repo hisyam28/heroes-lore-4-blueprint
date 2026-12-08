@@ -36,7 +36,9 @@ Atlas dan editor blueprint untuk **97 area** Heroes Lore 4. Gunakan editor untuk
 | **P**, **T** | Buka atau tutup pratinjau, serta tampilkan atau sembunyikan penanda masuk dan keluar |
 | **Delete**, **Ctrl+Z**, **Ctrl+Shift+Z** | Hapus objek terpilih, urungkan, dan ulangi |
 
-Editor menyimpan rancangan per area di browser. Gunakan **Unduh JSON** untuk cadangan, berbagi, atau pindah perangkat dan **Buka JSON** untuk memulihkannya. Atlas menyediakan unduhan PNG peta dan CSV daftar area dalam bahasa yang dipilih.
+Editor otomatis menyimpan perubahan per area. Buka alamat yang sama dengan profil browser yang sama untuk melanjutkan. Klik **Unduh semua JSON yang diedit** di atlas atau editor untuk mengambil satu ZIP berisi JSON setiap rancangan yang dikerjakan, termasuk alternatif yang sudah diedit. Pilih **Opsi unduhan rancangan** untuk menyertakan PNG polos atau PNG berarsir dengan penggaris. Untuk memulihkan rancangan, ekstrak ZIP lalu pilih berkas area lewat **Buka JSON**.
+
+Label hijau **Diedit** menandai area yang punya rancangan perluasan tersimpan. Penanda tampil di pilihan area dan tabel rekomendasi. Bagian atas halaman menampilkan jumlah area diedit dan belum diedit.
 
 ## English
 
@@ -72,7 +74,9 @@ A map atlas and blueprint editor for **97 areas** in Heroes Lore 4. Use the edit
 | **P**, **T** | Open or close the preview, and show or hide entrance and exit markers |
 | **Delete**, **Ctrl+Z**, **Ctrl+Shift+Z** | Delete the selected object, undo, and redo |
 
-The editor saves drafts per area in your browser. Use **Download JSON** to back up, share, or transfer a draft, and **Open JSON** to restore it. The atlas offers map PNGs and an area list CSV in the selected language.
+The editor automatically saves changes for each area. Reopen the same address in the same browser profile to continue. Use **Download all edited JSON files** in the atlas or editor for a single ZIP with every edited draft, including edited alternatives. Use **Draft download options** to include plain PNGs or shaded PNGs with rulers. To restore a draft, extract the ZIP and choose the area file with **Open JSON**.
+
+The green **Edited** label marks areas with a saved expansion draft. It appears in the area selectors and the recommendations table. The top of the page shows the number of edited and unedited areas.
 
 ## 한국어
 
@@ -108,4 +112,6 @@ The editor saves drafts per area in your browser. Use **Download JSON** to back 
 | **P**, **T** | 미리보기 열기 또는 닫기, 입구 및 출구 표시 전환 |
 | **Delete**, **Ctrl+Z**, **Ctrl+Shift+Z** | 선택한 오브젝트 삭제, 실행 취소, 다시 실행 |
 
-편집기는 구역별 초안을 브라우저에 저장합니다. **JSON 다운로드**로 백업하거나 다른 사용자 또는 기기로 보내고, **JSON 열기**로 초안을 불러옵니다. 지도 도감에서는 선택한 언어로 지도 PNG와 구역 목록 CSV를 다운로드할 수 있습니다.
+편집기는 구역별 변경 사항을 자동으로 저장합니다. 같은 브라우저 프로필에서 같은 주소를 열면 이어서 작업할 수 있습니다. 지도 도감 또는 편집기에서 **편집한 JSON 모두 다운로드**를 선택하면 직접 편집한 대안을 포함하여 작업한 초안을 하나의 ZIP으로 내려받을 수 있습니다. **초안 다운로드 옵션**에서 일반 PNG 또는 빗금 및 눈금자가 있는 PNG를 함께 받을 수 있습니다. 초안을 복원하려면 ZIP을 푼 뒤 **JSON 열기**에서 해당 구역 파일을 선택하세요.
+
+초록색 **편집됨** 표시는 저장된 확장 초안이 있는 구역을 나타냅니다. 구역 선택 목록과 권장 사항 표에서 확인할 수 있습니다. 페이지 상단에는 편집한 구역과 편집하지 않은 구역의 수가 표시됩니다.

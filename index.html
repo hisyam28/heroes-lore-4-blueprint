@@ -14,6 +14,7 @@
       --muted: #b4c6d2;
       --gate: #ffe070;
       --selection: #abedff;
+      --customized: #a4e6b4;
       font: 16px/1.5 system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
@@ -27,6 +28,7 @@
     h2 { margin: 0; font-size: 1rem; }
     p { margin: 0; }
     header { display: grid; gap: 8px; padding-bottom: 20px; }
+    .draft-actions, .draft-area-count:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
     .language-picker { display: grid; gap: 4px; max-width: 15rem; }
     .muted { color: var(--muted); }
     .coverage {
@@ -58,6 +60,11 @@
     .coverage thead th { position: sticky; top: 0; background: var(--bg); }
     .coverage th:first-child { text-align: left; }
     .coverage td { white-space: nowrap; }
+    .coverage tr[data-customized] { background: #21362f; }
+    .customized-badge {
+      display: inline-block; margin-inline-start: .55em; padding: 0 .45em;
+      border-radius: 4px; background: #284638; color: var(--customized); font-size: .8em;
+    }
     .coverage a[aria-current="true"] { color: var(--gate); }
     .coverage .row-alternative { display: inline-block; margin-left: 8px; font-size: .85em; font-weight: 400; }
     .layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) 280px; }
@@ -83,7 +90,12 @@
       min-height: 39px;
     }
     button, a.button { cursor: pointer; }
+    #download-edited-json { background: var(--customized); border-color: var(--customized); color: #182419; font-weight: 650; }
+    #download-edited-json:disabled { opacity: .65; cursor: default; }
+    #areas-edited { color: var(--customized); }
     select { width: 100%; }
+    #area[data-customized], #area option[data-customized] { color: var(--customized); }
+    #area[data-customized] { border-color: var(--customized); }
     a { color: var(--selection); }
     a.button { text-decoration: none; }
     .check { display: flex; min-height: 39px; align-items: center; gap: 7px; }
@@ -121,6 +133,15 @@
     <label class="language-picker">Bahasa
       <select data-language><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ko">한국어</option></select>
     </label>
+    <p id="draft-area-count" class="draft-area-count muted" aria-live="polite" hidden>
+      <span id="areas-edited"></span>
+      <span id="areas-unedited"></span>
+    </p>
+    <div class="draft-actions">
+      <button id="download-edited-json" type="button" aria-describedby="edited-json-status">Unduh semua JSON yang diedit</button>
+      <a class="button" id="my-drafts" href="editor.html?drafts=1#003">Opsi unduhan rancangan</a>
+    </div>
+    <p id="edited-json-status" class="muted" role="status" hidden></p>
   </header>
   <section class="coverage" aria-labelledby="coverage-title">
     <div class="coverage-head">
@@ -266,6 +287,7 @@
   <script src="blueprint-png.js"></script>
   <script src="blueprint-zip.js"></script>
   <script src="blueprint-bulk.js"></script>
+  <script src="blueprint-drafts.js"></script>
   <script src="blueprint-area-use.js"></script>
   <script>
   (() => {
@@ -298,6 +320,39 @@
     let current;
     let selected;
     let attributes;
+    let customizedAreas = new Set();
+    let customizationRequest = 0;
+
+    function markSelectedArea() {
+      select.toggleAttribute("data-customized", customizedAreas.has(select.value));
+    }
+
+    function paintCustomizedOptions() {
+      for (const option of select.options) {
+        const customized = customizedAreas.has(option.value);
+        option.toggleAttribute("data-customized", customized);
+        option.textContent = option.dataset.label + (customized ? ` · ${t("Diedit")}` : "");
+      }
+      markSelectedArea();
+    }
+
+    async function refreshCustomizedAreas() {
+      const turn = ++customizationRequest;
+      try {
+        const drafts = await window.blueprintDrafts.customized(window.blueprintEditorData.maps, alternatives);
+        if (turn !== customizationRequest) return;
+        const areas = new Set(drafts.map(({id}) => id));
+        get("draft-area-count").hidden = false;
+        language.setMessage(get("areas-edited"), "{count} area diedit", {count:areas.size});
+        language.setMessage(get("areas-unedited"), "{count} area belum diedit", {count:allMaps.length - areas.size});
+        if (areas.size === customizedAreas.size && [...areas].every(id => customizedAreas.has(id))) return;
+        customizedAreas = areas;
+        paintCustomizedOptions();
+        renderCoverageList();
+      } catch (error) {
+        console.warn("Could not read the customization status.", error);
+      }
+    }
 
     function cameraWidth() {
       const [width, height] = coverageDevice.value.split("x").map(Number);
@@ -316,6 +371,7 @@
     }
 
     function updateCoverageLinks() {
+      get("my-drafts").href = language.link("editor.html", "#" + current.id, {drafts:"1"});
       get("coverage-preview").href = coveragePreviewLink(current.id);
       get("coverage-alternative").hidden = !Object.hasOwn(alternatives, current.id);
       get("coverage-alternative").href = coveragePreviewLink(current.id, {design:"alternative"});
@@ -362,12 +418,20 @@
       const visible = get("coverage-filter").checked ? needed : all;
       coverageRows.replaceChildren(...visible.map(({id, map, opening, target, width, height}) => {
         const row = document.createElement("tr");
+        const customized = customizedAreas.has(id);
+        row.toggleAttribute("data-customized", customized);
         const heading = document.createElement("th");
         heading.scope = "row";
         const link = document.createElement("a");
         link.href = "#" + id;
         link.textContent = `${id} · ${language.names(map.names).join(" · ")}`;
         heading.append(link);
+        if (customized) {
+          const badge = document.createElement("span");
+          badge.className = "customized-badge";
+          badge.textContent = t("Diedit");
+          heading.append(badge);
+        }
         if (Object.hasOwn(alternatives, id)) {
           const alternative = document.createElement("a");
           alternative.className = "row-alternative";
@@ -402,11 +466,15 @@
         const group = document.createElement("optgroup");
         group.label = language.names([name])[0];
         for (const item of areas) {
-          group.append(new Option(item.id + " · " + language.names(item.names)[1], item.id));
+          const label = item.id + " · " + language.names(item.names)[1];
+          const option = new Option(label, item.id);
+          option.dataset.label = label;
+          group.append(option);
         }
         groups.push(group);
       }
       select.replaceChildren(...groups);
+      paintCustomizedOptions();
       get("coverage-opening").replaceChildren(...Object.entries(coverage.opening).map(([id, label]) => {
         const link = document.createElement("a");
         link.href = "#" + id;
@@ -466,6 +534,7 @@
     }
 
     function showArea(id) {
+      markSelectedArea();
       updateEditorLinks(id);
       current = maps[id];
       window.blueprintAreaUse.show(current, maps);
@@ -569,6 +638,8 @@
         bulkDownload.disabled = false;
       }
     });
+    window.blueprintBulk.bindDraftJsonDownload(get("download-edited-json"), get("edited-json-status"),
+      () => window.blueprintDrafts.collect(window.blueprintEditorData.maps, alternatives));
     coverageDevice.addEventListener("change", () => {
       updateCoverageArea();
       renderCoverageList();
@@ -607,6 +678,8 @@
     select.value = Object.hasOwn(maps, location.hash.slice(1)) ? location.hash.slice(1) : "003";
     showArea(select.value);
     renderCoverageList();
+    addEventListener("pageshow", refreshCustomizedAreas);
+    addEventListener("focus", refreshCustomizedAreas);
   })();
   </script>
 </body>
