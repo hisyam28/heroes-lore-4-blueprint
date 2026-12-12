@@ -50,6 +50,10 @@ select[data-customized] { border-color: var(--customized); }
 .edges label { color: var(--muted); font-size: .82rem; }
 .edges input { width: 58px; }
 .check { display: flex; align-items: center; min-height: 37px; }
+.draft-final { padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
+.draft-final input { accent-color: var(--customized); }
+.draft-final:has(input:checked) { color: var(--customized); }
+.draft-final:has(input:disabled) { opacity: .65; }
 .history { margin-left: auto; }
 .workbench { display: grid; grid-template-columns: minmax(220px, 285px) minmax(0, 1fr); gap: 14px; }
 .tools, .workspace { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }

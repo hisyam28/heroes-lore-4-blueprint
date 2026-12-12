@@ -14,12 +14,43 @@ window.blueprintDrafts = (() => {
 
   function openDatabase() {
     if (!database) {
-      database = new Promise((resolve, reject) => {
-        const request = indexedDB.open("hl4-blueprint", 1);
+      const opening = new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          resolve(null);
+          return;
+        }
+        const request = indexedDB.open("hl4-blueprint");
+        let settled = false;
+        const timer = setTimeout(() => fail(new Error("Opening the draft database timed out")), 5000);
+        function fail(error) {
+          settled = true;
+          clearTimeout(timer);
+          reject(error);
+        }
         request.onupgradeneeded = () => request.result.createObjectStore(store);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      }).catch(() => null);
+        request.onblocked = () => fail(new Error("Opening the draft database is blocked"));
+        request.onerror = () => fail(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          if (settled) {
+            db.close();
+            return;
+          }
+          if (!db.objectStoreNames.contains(store)) {
+            db.close();
+            fail(new Error("The draft database is missing its object store"));
+            return;
+          }
+          clearTimeout(timer);
+          db.onversionchange = db.onclose = () => {
+            db.close();
+            if (database === opening) database = undefined;
+          };
+          resolve(db);
+        };
+      });
+      database = opening;
+      opening.catch(() => { if (database === opening) database = undefined; });
     }
     return database;
   }
@@ -68,6 +99,41 @@ window.blueprintDrafts = (() => {
         [sprite, layer, x, y, flags, effect, extra, block]),
     ]);
     return content(design) !== content(baseline);
+  }
+
+  async function setFinal(id, mode, design, checked) {
+    const recordKey = key(id, mode);
+    function update(content) {
+      let stored;
+      try {
+        stored = JSON.parse(content);
+        if (stored?.area !== id || stored.sourceMapSha256 !== design.sourceMapSha256 || hasEdits(design, stored)) return;
+      } catch {
+        return;
+      }
+      if (checked) stored.final = true;
+      else delete stored.final;
+      return JSON.stringify(stored);
+    }
+
+    let revised;
+    const db = await openDatabase();
+    if (db) {
+      await transact(db, "readwrite", records => {
+        const read = records.get(recordKey);
+        read.onsuccess = () => {
+          revised = update(read.result ?? legacy(id, mode));
+          if (revised !== undefined) records.put(revised, recordKey);
+        };
+        return read;
+      });
+    } else {
+      revised = update(legacy(id, mode));
+      if (revised !== undefined) localStorage.setItem(recordKey, revised);
+    }
+    if (revised === undefined) return false;
+    changes?.postMessage(recordKey);
+    return true;
   }
 
   async function collect(maps, alternatives, pending = new Map()) {
@@ -124,16 +190,19 @@ window.blueprintDrafts = (() => {
     const filter = document.getElementById("checkpoint-filter");
     const list = document.getElementById("checkpoint-list");
     const empty = document.getElementById("checkpoint-empty");
-    let saved = new Set();
-    let loading = true;
+    let saved = new Map();
+    let readState = "loading";
 
     function render() {
       if (!dialog.open) return;
       const term = search.value.trim().toLocaleLowerCase();
       const links = [];
       for (const [id, map] of Object.entries(maps)) {
-        const modes = ["draft", "alternative"].filter(mode => saved.has(key(id, mode)));
-        if ((filter.value === "edited" && !modes.length) ||
+        const modes = ["draft", "alternative"].filter(mode => {
+          const recordKey = key(id, mode);
+          return filter.value === "final" ? saved.get(recordKey) === true : saved.has(recordKey);
+        });
+        if ((["edited", "final"].includes(filter.value) && !modes.length) ||
             (filter.value === "unedited" && modes.length)) continue;
         const label = `${id} · ${language.names(map.names).join(" / ")}`;
         if (!label.toLocaleLowerCase().includes(term)) continue;
@@ -146,6 +215,12 @@ window.blueprintDrafts = (() => {
           link.href = language.link("editor.html", "#" + id, mode === "alternative" ? {edit:"alternative"} : {});
           link.textContent = language.t(mode === "alternative" ? "Alternatif editan"
             : modes.length ? "Buka rancangan" : "Edit perluasan");
+          if (saved.get(key(id, mode)) === true) {
+            const badge = document.createElement("span");
+            badge.className = "checkpoint-final";
+            badge.textContent = language.t("Final");
+            link.append(" ", badge);
+          }
           if (onOpen) link.addEventListener("click", event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
@@ -158,7 +233,8 @@ window.blueprintDrafts = (() => {
       }
       list.replaceChildren(...links);
       empty.hidden = links.length > 0;
-      empty.textContent = language.t(loading ? "Memuat rancangan…" :
+      empty.textContent = language.t(readState === "error" ? "Rancangan di browser gagal dibaca." :
+        readState === "loading" ? "Memuat rancangan…" :
         filter.value === "edited" && !saved.size && !term
           ? "Belum ada rancangan yang dikerjakan." : "Tidak ada area yang cocok.");
     }
@@ -170,15 +246,19 @@ window.blueprintDrafts = (() => {
     search.addEventListener("input", render);
     filter.addEventListener("change", render);
     return {
-      update(keys) {
-        saved = new Set(keys);
-        loading = false;
+      update(progress) {
+        saved = new Map(progress);
+        readState = "loaded";
+        render();
+      },
+      showError() {
+        readState = "error";
         render();
       },
       render,
     };
   }
 
-  return {current, previous, rotated, key, load, save, collect, customized, hasEdits,
+  return {current, previous, rotated, key, load, save, setFinal, collect, customized, hasEdits,
     onExternalChange, checkpointPanel};
 })();

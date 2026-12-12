@@ -27,6 +27,15 @@
 #checkpoint-list li[data-customized] { border-left-color: var(--customized); }
 #checkpoint-list strong { flex: 1 1 220px; font-weight: 550; overflow-wrap: anywhere; }
 #checkpoint-list a { font-size: .9rem; }
+.checkpoint-final {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--customized);
+  border-radius: 4px;
+  color: var(--customized);
+  font-size: .8em;
+  font-weight: 650;
+}
 #checkpoint-empty { margin: 0; color: var(--muted); }
 .file-actions { position: relative; }
 .file-actions summary { cursor: pointer; }

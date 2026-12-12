@@ -95,6 +95,7 @@ window.blueprintBulk = (() => {
       const file = `${folder}/json/area-${id}.${design ? "json" : "txt"}`;
       files.push([file, design ? jsonBlob(content) : new Blob([content], {type:"text/plain"})]);
       const record = {area:id, mode, file};
+      if (design?.final === true) record.final = true;
       manifest.drafts.push(record);
       if (imageFormat === "json") continue;
 

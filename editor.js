@@ -14,7 +14,8 @@ const MAX_WIDTH = 127;
 const draftStore = window.blueprintDrafts;
 const {current:SCHEMA, previous:PREVIOUS_SCHEMA, rotated:ROTATED_SCHEMA} = draftStore;
 const pendingDrafts = new Map();
-const customizedKeys = new Set();
+const customizedKeys = new Map();
+const finalUpdates = new Set();
 const BLOCK_SPRITE = -1;
 const LAST_AREA_KEY = "hl4-blueprint-last-area";
 const BLOCK_CLIPBOARD_KEY = "hl4-blueprint-block-clipboard-v1";
@@ -132,6 +133,7 @@ let stamp;
 let selected = -1;
 let request = 0;
 let ready = false;
+let draftReadFailed = false;
 let past = [];
 let future = [];
 let action;
@@ -316,7 +318,8 @@ function adjustPadding(padding, fill = true) {
         ? (draft.tiles[tileIndex(x, y, old)] ?? null) : fill ? defaultTile(x, y) : null);
     }
   }
-  draft = { padding, tiles, objects: draft.objects.filter((object) => objectInExtension(object, limit)) };
+  draft = { padding, tiles, objects: draft.objects.filter((object) => objectInExtension(object, limit)),
+    ...(draft.final ? {final:true} : {}) };
   camera.x += (limit.left - old.left) * TILE * camera.scale;
   camera.y += (limit.top - old.top) * TILE * camera.scale;
   selected = -1;
@@ -342,6 +345,7 @@ function exportDraft() {
     schema: draft.objects.some((object) => object.block) ? ROTATED_SCHEMA : SCHEMA,
     area,
     sourceMapSha256: data.sha256,
+    ...(draft.final ? {final:true} : {}),
     original: { width: data.width, height: data.height },
     extension: { ...draft.padding, walkable: false },
     originInCanvas: { x: draft.padding.left, y: draft.padding.top },
@@ -443,7 +447,8 @@ function validateDraft(input, map) {
     }
     return object;
   });
-  return { padding, tiles: input.tiles.map((entry) => entry && [...entry]), objects };
+  return { padding, tiles: input.tiles.map((entry) => entry && [...entry]), objects,
+    ...(input.final === true ? {final:true} : {}) };
 }
 
 function status(message, values) { language.setMessage($("status"), message, values); }
@@ -453,23 +458,36 @@ function saveState(state, message, values) {
   language.setMessage(output, message, values);
 }
 
+function syncFinalControl() {
+  const checkbox = $("draft-final");
+  const key = ready ? draftStore.key(area, draftMode) : null;
+  checkbox.checked = Boolean(ready && draft.final);
+  checkbox.disabled = draftReadFailed || !customizedKeys.has(key) || pendingDrafts.has(key) || finalUpdates.has(key);
+}
+
 async function persist() {
-  if (!ready) return;
+  if (!ready || draftReadFailed) return;
   const id = area;
   const mode = draftMode;
   const key = draftStore.key(id, mode);
   const design = exportDraft();
   const customized = draftStore.hasEdits(design, mode === "alternative" ? ALTERNATIVES[id] : undefined);
+  if (!customized) {
+    delete draft.final;
+    delete design.final;
+  }
   const snapshot = {content:JSON.stringify(design)};
   pendingDrafts.set(key, snapshot);
+  syncFinalControl();
   saveState("saving", "Menyimpan perubahan…");
   try {
     await draftStore.save(id, mode, snapshot.content);
     if (pendingDrafts.get(key) !== snapshot) return;
     pendingDrafts.delete(key);
     draftSaveRevision++;
-    if (customized !== customizedKeys.has(key)) {
-      if (customized) customizedKeys.add(key);
+    const final = customized ? design.final === true : undefined;
+    if (final !== customizedKeys.get(key)) {
+      if (customized) customizedKeys.set(key, final);
       else customizedKeys.delete(key);
       paintCustomizedAreas();
       paintDraftCounts();
@@ -482,6 +500,8 @@ async function persist() {
     if (ready && id === area && mode === draftMode && pendingDrafts.get(key) === snapshot) {
       saveState("error", "Gagal menyimpan. Unduh JSON untuk cadangan.");
     }
+  } finally {
+    syncFinalControl();
   }
 }
 
@@ -492,11 +512,13 @@ function updateMeta() {
     {...limit, originalWidth:data.width, originalHeight:data.height});
   $("undo").disabled = past.length === 0;
   $("redo").disabled = future.length === 0;
+  syncFinalControl();
   syncTools();
 }
 
-function remember(previous) {
+function remember(previous, {keepFinal = false} = {}) {
   if (previous === JSON.stringify(draft)) return false;
+  if (!keepFinal) delete draft.final;
   past.push(previous);
   if (past.length > 40) past.shift();
   future = [];
@@ -505,10 +527,10 @@ function remember(previous) {
   return true;
 }
 
-function edit(update) {
+function edit(update, options) {
   const previous = JSON.stringify(draft);
   update();
-  const changed = remember(previous);
+  const changed = remember(previous, options);
   requestDraw();
   return changed;
 }
@@ -518,6 +540,7 @@ function restore(from, to) {
   to.push(JSON.stringify(draft));
   const current = draft.padding;
   draft = JSON.parse(from.pop());
+  delete draft.final;
   camera.x += (current.left - draft.padding.left) * TILE * camera.scale;
   camera.y += (current.top - draft.padding.top) * TILE * camera.scale;
   selected = -1;
@@ -833,6 +856,8 @@ async function openArea(id, imported, mode = "draft") {
   const nextMode = mode === "alternative" && proposed?.sourceMapSha256 === next.sha256 ? mode : "draft";
   const turn = ++request;
   ready = false;
+  draftReadFailed = false;
+  syncFinalControl();
   blockSelection = undefined;
   blockTarget = undefined;
   placingBlock = false;
@@ -892,6 +917,7 @@ async function openArea(id, imported, mode = "draft") {
           ? "Alternatif Area {area} siap diedit." : "Belum ada simpanan untuk Area {area}.", {area:id});
       }
     } catch {
+      draftReadFailed = true;
       saveState("error", "Simpanan Area {area} gagal dibuka. Kamu bisa membuka cadangan JSON.", {area:id});
     }
   }
@@ -929,10 +955,11 @@ async function openArea(id, imported, mode = "draft") {
   $("block-rotation").value = $("block-angle").value = blockClipboard?.angle ?? 0;
   $("draft-mode").disabled = false;
   $("preview-edit-alternative").disabled = false;
-  for (const button of [$("png"), $("png-reference"), $("json"), $("save")]) button.disabled = false;
+  for (const button of [$("png"), $("png-reference"), $("json")]) button.disabled = false;
+  $("save").disabled = draftReadFailed;
   updateMeta();
   palette();
-  status(imported ? "Rancangan JSON dibuka." : "");
+  status(imported ? "Rancangan JSON dibuka." : draftReadFailed ? "Rancangan di browser gagal dibaca." : "");
   if (imported) persist();
   display();
   centerView();
@@ -2379,6 +2406,7 @@ function paintDraftCounts() {
   const edited = ids.filter(isCustomized).length;
   language.setMessage($("areas-edited"), "{count} area diedit", {count:edited});
   language.setMessage($("areas-unedited"), "{count} area belum diedit", {count:ids.length - edited});
+  $("areas-unedited").hidden = false;
   $("draft-area-count").hidden = false;
   checkpoints.update(customizedKeys);
 }
@@ -2391,10 +2419,21 @@ async function refreshDraftProgress() {
     if (turn !== draftProgressRequest) return;
     if (revision !== draftSaveRevision) return refreshDraftProgress();
     customizedKeys.clear();
-    for (const {id, mode} of entries) customizedKeys.add(draftStore.key(id, mode));
+    for (const {id, mode, design} of entries) customizedKeys.set(draftStore.key(id, mode), design.final === true);
+    if (ready && !pendingDrafts.has(draftStore.key(area, draftMode))) {
+      const saved = entries.find(({id, mode}) => id === area && mode === draftMode)?.design;
+      if (saved?.final === true && !draftStore.hasEdits(exportDraft(), saved)) draft.final = true;
+      else delete draft.final;
+    }
+    syncFinalControl();
     paintCustomizedAreas();
     paintDraftCounts();
   } catch (error) {
+    if (turn !== draftProgressRequest) return;
+    $("draft-area-count").hidden = false;
+    $("areas-unedited").hidden = true;
+    language.setMessage($("areas-edited"), "Rancangan di browser gagal dibaca.");
+    checkpoints.showError();
     console.warn("Could not read the customization status.", error);
   }
 }
@@ -2402,6 +2441,30 @@ refreshDraftProgress();
 draftStore.onExternalChange(refreshDraftProgress);
 window.addEventListener("pageshow", refreshDraftProgress);
 window.addEventListener("focus", refreshDraftProgress);
+
+$("draft-final").addEventListener("change", async ({target}) => {
+  if (!ready || target.disabled) return;
+  const id = area;
+  const mode = draftMode;
+  const key = draftStore.key(id, mode);
+  const checked = target.checked;
+  const design = JSON.parse(JSON.stringify(exportDraft()));
+  finalUpdates.add(key);
+  target.disabled = true;
+  try {
+    if (await draftStore.setFinal(id, mode, design, checked)) {
+      draftSaveRevision++;
+      await refreshDraftProgress();
+    } else if (ready && area === id && draftMode === mode) {
+      status("Versi tersimpan sudah berubah. Buka kembali area sebelum menandai final.");
+    }
+  } catch {
+    if (ready && area === id && draftMode === mode) status("Status final gagal disimpan.");
+  } finally {
+    finalUpdates.delete(key);
+    syncFinalControl();
+  }
+});
 
 function localizeAreaMenus() {
   const mapGroups = [...groups].map(([label, entries]) => {
@@ -2713,10 +2776,12 @@ $("import-file").addEventListener("change", async () => {
     if (!map) throw new Error("Nomor area tidak dikenali.");
     const imported = validateDraft(input, map);
     if (ready && input.area === area) {
+      draftReadFailed = false;
+      $("save").disabled = false;
       const changed = edit(() => {
         adjustPadding(imported.padding, false);
         draft = imported;
-      });
+      }, {keepFinal:true});
       if (!changed) persist();
       status("Rancangan JSON dibuka. Urungkan untuk kembali.");
     } else {
