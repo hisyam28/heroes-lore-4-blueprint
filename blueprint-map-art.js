@@ -22,9 +22,20 @@ window.blueprintMapArt = (() => {
 
   function loadImage(cache, key, url) {
     if (!cache.has(key)) {
-      const image = new Image();
-      image.src = url;
-      cache.set(key, image.decode().then(() => image).catch((error) => {
+      const loading = new Promise((resolve, reject) => {
+        const image = new Image();
+        const timer = setTimeout(() => finish(false), 6000);
+        function finish(loaded) {
+          clearTimeout(timer);
+          image.onload = image.onerror = null;
+          if (loaded) resolve(image);
+          else reject(new Error(`Could not load image ${key}`));
+        }
+        image.onload = () => finish(true);
+        image.onerror = () => finish(false);
+        image.src = url;
+      });
+      cache.set(key, loading.catch((error) => {
         cache.delete(key);
         throw error;
       }));

@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor perluasan · Blueprint Heroes Lore 4</title>
-  <link rel="stylesheet" href="editor.css?v=final-2">
-  <link rel="stylesheet" href="blueprint-checkpoints.css?v=final-2">
+  <link rel="stylesheet" href="editor.css?v=edge-3">
+  <link rel="stylesheet" href="blueprint-checkpoints.css?v=edge-3">
   <link rel="stylesheet" href="blueprint-area-picker.css">
-  <script src="blueprint-i18n.js?v=final-2" defer></script>
+  <script src="blueprint-i18n.js?v=edge-3" defer></script>
   <script src="blueprint-coverage.js" defer></script>
   <script src="blueprint-alternatives.js" defer></script>
   <script src="editor-data.js" defer></script>
-  <script src="blueprint-map-art.js" defer></script>
+  <script src="blueprint-map-art.js?v=edge-3" defer></script>
   <script src="blueprint-png.js" defer></script>
-  <script src="blueprint-zip.js" defer></script>
-  <script src="blueprint-bulk.js?v=final-2" defer></script>
-  <script src="blueprint-drafts.js?v=final-2" defer></script>
+  <script src="blueprint-zip.js?v=edge-3" defer></script>
+  <script src="blueprint-bulk.js?v=edge-3" defer></script>
+  <script src="blueprint-drafts.js?v=edge-3" defer></script>
   <script src="blueprint-area-picker.js" defer></script>
   <script src="editor-469-scenes.js" defer></script>
-  <script src="editor.js?v=final-2" defer></script>
+  <script src="editor.js?v=edge-3" defer></script>
 </head>
 <body>
   <header class="page-head">
@@ -43,6 +43,8 @@
         <div class="file-action-menu">
           <button id="import" type="button">Buka JSON</button>
           <input id="import-file" type="file" accept=".json,application/json" hidden>
+          <button id="restore-drafts" type="button">Pulihkan ZIP cadangan</button>
+          <input id="restore-draft-file" type="file" accept=".zip,application/zip" hidden>
           <button id="json" type="button">Unduh JSON</button>
           <button id="png" type="button">Unduh PNG polos</button>
           <button id="png-reference" type="button">Unduh PNG berarsir + penggaris</button>
@@ -202,6 +204,9 @@
         </div>
         <div id="selection-info" class="selection-info" role="status" hidden></div>
         <div id="scroll" class="viewport">
+          <div id="map-loading" class="map-loading" hidden>
+            <img id="map-reference" alt="Peta referensi">
+          </div>
           <div id="board" class="board">
             <canvas id="canvas" tabindex="0" aria-label="Kanvas perluasan peta. Desain ditempatkan di luar garis batas peta asli."></canvas>
             <canvas id="block-ghost" class="block-ghost" aria-hidden="true" hidden></canvas>
@@ -216,6 +221,7 @@
         <div class="stage-foot">
           <span><i class="seam" aria-hidden="true"></i>Batas peta asli · Spasi + seret untuk geser</span>
           <span id="status" role="status"></span>
+          <button id="retry-map" type="button" hidden>Coba lagi</button>
         </div>
         <div id="editor-hatch-legend" class="hatch-legend" hidden>
           <span><i class="hatch-key hatch-blocked" aria-hidden="true"></i>Penghalang dasar</span>

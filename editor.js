@@ -858,6 +858,11 @@ async function openArea(id, imported, mode = "draft") {
   ready = false;
   draftReadFailed = false;
   syncFinalControl();
+  board.hidden = true;
+  $("map-reference").src = `peta/area-${id}.png`;
+  $("map-loading").hidden = false;
+  $("retry-map").hidden = true;
+  $("retry-map").onclick = () => openArea(id, imported, mode).catch(error => status(error.message));
   blockSelection = undefined;
   blockTarget = undefined;
   placingBlock = false;
@@ -872,7 +877,14 @@ async function openArea(id, imported, mode = "draft") {
   saveState("loading", "Memuat rancangan…");
   status("Memuat peta…");
   const [[loadedTiles, loadedSprites], stored] = await Promise.all([
-    loadLibrary(),
+    loadLibrary().catch(error => {
+      if (turn === request) {
+        $("retry-map").hidden = false;
+        saveState("error", "Aset editor gagal dimuat.");
+        console.error(error);
+      }
+      throw new Error("Aset editor gagal dimuat. Peta referensi tersedia.");
+    }),
     imported ? null : draftStore.load(id, nextMode)
       .then(content => ({content}), error => ({error})),
   ]);
@@ -960,7 +972,10 @@ async function openArea(id, imported, mode = "draft") {
   updateMeta();
   palette();
   status(imported ? "Rancangan JSON dibuka." : draftReadFailed ? "Rancangan di browser gagal dibaca." : "");
+  $("retry-map").hidden = !draftReadFailed;
   if (imported) persist();
+  board.hidden = false;
+  $("map-loading").hidden = true;
   display();
   centerView();
 }
@@ -2441,6 +2456,15 @@ refreshDraftProgress();
 draftStore.onExternalChange(refreshDraftProgress);
 window.addEventListener("pageshow", refreshDraftProgress);
 window.addEventListener("focus", refreshDraftProgress);
+window.blueprintBulk.bindDraftRestore($("restore-drafts"), $("restore-draft-file"), $("edited-json-status"),
+  DATA.maps, async () => {
+    await refreshDraftProgress();
+    if (ready && ["empty", "error"].includes($("save-state").dataset.state) &&
+        customizedKeys.has(draftStore.key(area, draftMode)) && !past.length &&
+        !pendingDrafts.has(draftStore.key(area, draftMode))) {
+      await openArea(area, undefined, draftMode);
+    }
+  });
 
 $("draft-final").addEventListener("change", async ({target}) => {
   if (!ready || target.disabled) return;

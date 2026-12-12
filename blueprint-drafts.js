@@ -58,9 +58,25 @@ window.blueprintDrafts = (() => {
   function transact(db, mode, operation) {
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(store, mode);
-      const request = operation(transaction.objectStore(store));
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onabort = () => reject(transaction.error);
+      const timer = setTimeout(() => {
+        reject(new Error("The draft database transaction timed out"));
+        try { transaction.abort(); } catch { /* The transaction may already be closed. */ }
+      }, 5000);
+      transaction.oncomplete = () => {
+        clearTimeout(timer);
+        resolve(request?.result);
+      };
+      transaction.onabort = () => {
+        clearTimeout(timer);
+        reject(transaction.error ?? new Error("The draft database transaction was cancelled"));
+      };
+      let request;
+      try {
+        request = operation(transaction.objectStore(store));
+      } catch (error) {
+        reject(error);
+        transaction.abort();
+      }
     });
   }
 
@@ -79,6 +95,25 @@ window.blueprintDrafts = (() => {
     if (db) await transact(db, "readwrite", records => records.put(content, key(id, mode)));
     else localStorage.setItem(key(id, mode), content);
     changes?.postMessage(key(id, mode));
+  }
+
+  async function restoreMissing(entries) {
+    const db = await openDatabase();
+    if (!db) throw new Error("Blueprint needs IndexedDB to restore a backup");
+    let restored = 0;
+    await transact(db, "readwrite", records => {
+      for (const {id, mode, content} of entries) {
+        const recordKey = key(id, mode);
+        const read = records.get(recordKey);
+        read.onsuccess = () => {
+          if (read.result != null || legacy(id, mode) != null) return;
+          records.add(content, recordKey);
+          restored++;
+        };
+      }
+    });
+    if (restored) changes?.postMessage("restore");
+    return {restored, existing:entries.length - restored};
   }
 
   function onExternalChange(refresh) {
@@ -140,9 +175,8 @@ window.blueprintDrafts = (() => {
     const db = await openDatabase();
     const records = new Map();
     if (db) {
-      await new Promise((resolve, reject) => {
-        const transaction = db.transaction(store, "readonly");
-        const request = transaction.objectStore(store).openCursor();
+      await transact(db, "readonly", saved => {
+        const request = saved.openCursor();
         request.onsuccess = () => {
           const cursor = request.result;
           if (cursor) {
@@ -150,8 +184,7 @@ window.blueprintDrafts = (() => {
             cursor.continue();
           }
         };
-        transaction.oncomplete = resolve;
-        transaction.onabort = () => reject(transaction.error);
+        return request;
       });
     }
     const entries = [];
@@ -259,6 +292,6 @@ window.blueprintDrafts = (() => {
     };
   }
 
-  return {current, previous, rotated, key, load, save, setFinal, collect, customized, hasEdits,
+  return {current, previous, rotated, key, load, save, restoreMissing, setFinal, collect, customized, hasEdits,
     onExternalChange, checkpointPanel};
 })();

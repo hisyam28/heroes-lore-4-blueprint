@@ -57,6 +57,8 @@ select[data-customized] { border-color: var(--customized); }
 .history { margin-left: auto; }
 .workbench { display: grid; grid-template-columns: minmax(220px, 285px) minmax(0, 1fr); gap: 14px; }
 .tools, .workspace { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.map-loading { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; }
+.map-loading img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
 .tools { display: grid; align-content: start; gap: 12px; padding: 12px; }
 .modes, .coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .modes > button { padding-inline: 5px; }

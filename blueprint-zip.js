@@ -55,5 +55,44 @@ window.blueprintZip = (() => {
     return new Blob([...local, ...directory, end.buffer], {type:"application/zip"});
   }
 
-  return makeZip;
+  async function readDraftBackup(file) {
+    if (file.size > 128 * 1024 * 1024) throw new Error("The draft backup is too large");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    const decoder = new TextDecoder("utf-8", {fatal:true});
+    const entries = new Map();
+    let offset = 0;
+    let count = 0;
+    while (offset + 30 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+      const flags = view.getUint16(offset + 6, true);
+      const length = view.getUint32(offset + 18, true);
+      const nameEnd = offset + 30 + view.getUint16(offset + 26, true);
+      const start = nameEnd + view.getUint16(offset + 28, true);
+      const next = start + length;
+      if (next > bytes.length || flags & 9) throw new Error("Invalid Blueprint ZIP entry");
+      const path = decoder.decode(bytes.subarray(offset + 30, nameEnd));
+      if (path === "daftar-rancangan.json" || /^(rancangan-saya|alternatif-editan)\/json\/area-\d{3}\.json$/.test(path)) {
+        const content = bytes.subarray(start, next);
+        if (entries.has(path) || view.getUint16(offset + 8, true) !== 0 ||
+            length !== view.getUint32(offset + 22, true) || crc32(content) !== view.getUint32(offset + 14, true)) {
+          throw new Error("Corrupt or unsupported Blueprint ZIP entry");
+        }
+        entries.set(path, decoder.decode(content));
+      }
+      offset = next;
+      count++;
+    }
+    const directoryEnd = bytes.length - 22;
+    if (offset >= directoryEnd || view.getUint32(directoryEnd, true) !== 0x06054b50 ||
+        view.getUint32(directoryEnd + 16, true) !== offset || view.getUint16(directoryEnd + 10, true) !== count) {
+      throw new Error("Incomplete Blueprint ZIP archive");
+    }
+    if (JSON.parse(entries.get("daftar-rancangan.json") ?? "null")?.schema !== "hl4-blueprint-draft-archive-v1") {
+      throw new Error("This ZIP was not exported as a Blueprint draft backup");
+    }
+    entries.delete("daftar-rancangan.json");
+    return entries;
+  }
+
+  return Object.assign(makeZip, {readDraftBackup});
 })();
