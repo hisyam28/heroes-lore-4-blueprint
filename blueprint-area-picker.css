@@ -1,0 +1,56 @@
+.area-picker-trigger {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  padding-inline: 10px 26px;
+  position: relative;
+}
+.area-picker-trigger::after {
+  content: "";
+  position: absolute;
+  right: 11px;
+  top: calc(50% - 4px);
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.area-picker-trigger[data-customized] { border-color: var(--customized); }
+.area-picker-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input, var(--panel));
+  color: var(--text);
+  line-height: 1.35;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 8px 22px #0006;
+}
+.area-picker-group {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 7px 10px;
+  background: var(--input, var(--panel));
+  font-weight: 650;
+}
+.area-picker-options button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 7px 10px 7px 20px;
+  background: transparent;
+  text-align: left;
+  scroll-margin-top: 2.25rem;
+}
+.area-picker-options button[data-customized] { color: var(--customized); }
+.area-picker-options button[aria-selected="true"] { background: #364a43; font-weight: 650; }
+.area-picker-options button:hover, .area-picker-options button:focus-visible { background: #3b494e; }
+.area-picker-options button:focus-visible { outline-offset: -2px; }

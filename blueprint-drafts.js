@@ -179,28 +179,6 @@ window.blueprintDrafts = (() => {
     };
   }
 
-  const areaGroups = new WeakMap();
-  function pinAreaOption(menu, id = menu.value) {
-    const selected = [...menu.options].find(option => option.value === id);
-    if (!selected) return;
-    const previous = menu.firstElementChild;
-    if (previous?.hasAttribute("data-current") && previous !== selected) {
-      const group = areaGroups.get(previous);
-      const next = [...group.children].find(option => option.value > previous.value);
-      previous.removeAttribute("data-current");
-      group.insertBefore(previous, next ?? null);
-      group.hidden = false;
-    }
-    if (selected.parentElement !== menu) {
-      const group = selected.parentElement;
-      areaGroups.set(selected, group);
-      selected.setAttribute("data-current", "");
-      menu.prepend(selected);
-      group.hidden = !group.childElementCount;
-    }
-    menu.value = id;
-  }
-
   return {current, previous, rotated, key, load, save, collect, customized, hasEdits,
-    onExternalChange, checkpointPanel, pinAreaOption};
+    onExternalChange, checkpointPanel};
 })();

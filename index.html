@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blueprint peta Heroes Lore 4</title>
   <link rel="stylesheet" href="blueprint-checkpoints.css">
+  <link rel="stylesheet" href="blueprint-area-picker.css">
   <style>
     :root {
       color-scheme: dark;
@@ -98,7 +99,6 @@
     select { width: 100%; }
     #area option, #area optgroup { color: var(--text); }
     #area option[data-customized] { color: var(--customized); }
-    #area option[data-current] { font-weight: 650; }
     #area[data-customized] { border-color: var(--customized); }
     a { color: var(--selection); }
     a.button { text-decoration: none; }
@@ -318,6 +318,7 @@
   <script src="blueprint-zip.js"></script>
   <script src="blueprint-bulk.js"></script>
   <script src="blueprint-drafts.js"></script>
+  <script src="blueprint-area-picker.js"></script>
   <script src="blueprint-area-use.js"></script>
   <script>
   (() => {
@@ -356,8 +357,8 @@
     const checkpoints = draftStore.checkpointPanel(window.blueprintEditorData.maps, language);
 
     function markSelectedArea() {
-      draftStore.pinAreaOption(select);
       select.toggleAttribute("data-customized", customizedAreas.has(select.value));
+      syncBlueprintAreaPicker(select);
     }
 
     function paintCustomizedOptions() {

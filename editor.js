@@ -2359,8 +2359,8 @@ const isCustomized = (id) => customizedKeys.has(draftStore.key(id, "draft"))
   || customizedKeys.has(draftStore.key(id, "alternative"));
 
 function markCustomizedSelection(menu) {
-  draftStore.pinAreaOption(menu);
   menu.toggleAttribute("data-customized", isCustomized(menu.value));
+  syncBlueprintAreaPicker(menu);
 }
 
 function paintCustomizedAreas() {
