@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor perluasan · Blueprint Heroes Lore 4</title>
   <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="blueprint-checkpoints.css">
   <script src="blueprint-i18n.js" defer></script>
   <script src="blueprint-coverage.js" defer></script>
   <script src="blueprint-alternatives.js" defer></script>
@@ -31,20 +32,44 @@
       <label class="language-picker">Bahasa
         <select data-language><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ko">한국어</option></select>
       </label>
+      <button id="open-checkpoints" type="button">Area saya</button>
       <button id="open-preview" type="button" title="P" aria-keyshortcuts="P">Pratinjau <kbd>P</kbd></button>
       <button id="open-alternative" type="button" hidden>Lihat alternatif</button>
-      <button id="import" type="button">Buka JSON</button>
-      <input id="import-file" type="file" accept=".json,application/json" hidden>
-      <button id="download-edited-json" class="primary" type="button" aria-describedby="edited-json-status">Unduh semua JSON yang diedit</button>
-      <button id="open-drafts" type="button">Opsi unduhan rancangan</button>
-      <button id="png" type="button">Unduh PNG polos</button>
-      <button id="png-reference" type="button">Unduh PNG berarsir + penggaris</button>
-      <button id="json" type="button">Unduh JSON</button>
       <button id="save" class="primary" type="button" disabled>Simpan rancangan</button>
+      <details class="file-actions">
+        <summary>Berkas</summary>
+        <div class="file-action-menu">
+          <button id="import" type="button">Buka JSON</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+          <button id="json" type="button">Unduh JSON</button>
+          <button id="png" type="button">Unduh PNG polos</button>
+          <button id="png-reference" type="button">Unduh PNG berarsir + penggaris</button>
+          <button id="download-edited-json" type="button" aria-describedby="edited-json-status">Unduh semua JSON yang diedit</button>
+          <button id="open-drafts" type="button">Opsi unduhan rancangan</button>
+        </div>
+      </details>
       <span id="save-state" class="hint" role="status">Memuat rancangan…</span>
       <span id="edited-json-status" class="hint" role="status" hidden></span>
     </div>
   </header>
+  <dialog id="checkpoints" aria-labelledby="checkpoint-title">
+    <header>
+      <h2 id="checkpoint-title">Area saya</h2>
+      <form method="dialog"><button type="submit">Tutup</button></form>
+    </header>
+    <div class="checkpoint-controls">
+      <label>Cari area <input id="checkpoint-search" type="search" placeholder="Nomor atau nama area"></label>
+      <label>Status area
+        <select id="checkpoint-filter">
+          <option value="edited">Sudah diedit</option>
+          <option value="unedited">Belum diedit</option>
+          <option value="all">Semua area</option>
+        </select>
+      </label>
+    </div>
+    <p id="checkpoint-empty" role="status"></p>
+    <ul id="checkpoint-list"></ul>
+  </dialog>
   <dialog id="drafts-export" aria-labelledby="drafts-title">
     <header class="actions">
       <h2 id="drafts-title">Unduh semua rancangan saya</h2>
@@ -102,6 +127,8 @@
           <button data-tool="block" data-key="m" aria-keyshortcuts="M" type="button">Blok tile dan objek <kbd>M</kbd></button>
         </div>
         <p id="tool-help" class="hint"></p>
+        <p id="block-clipboard-info" class="hint" role="status" hidden></p>
+        <button id="paste-copied-area" type="button" aria-keyshortcuts="Control+V Meta+V" hidden>Tempel blok</button>
         <div id="block-options" class="region-options" hidden>
           <button id="copy-block" type="button" title="Ctrl+C">Salin blok</button>
           <div class="actions">

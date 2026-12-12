@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blueprint peta Heroes Lore 4</title>
+  <link rel="stylesheet" href="blueprint-checkpoints.css">
   <style>
     :root {
       color-scheme: dark;
       --bg: #10161b;
+      --page: var(--bg);
       --panel: #172027;
       --border: #364651;
       --text: #e9eef2;
@@ -32,10 +34,10 @@
     .language-picker { display: grid; gap: 4px; max-width: 15rem; }
     .muted { color: var(--muted); }
     .coverage {
-      display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 22px; padding: clamp(12px, 2vw, 20px);
+      margin-bottom: 16px; padding: 11px 14px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
     }
-    .coverage h2 { font-size: 1.2rem; }
+    .coverage-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
     .coverage-head { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; align-items: end; }
     .coverage-head .field { flex: 0 1 230px; }
     .coverage-sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
@@ -68,7 +70,7 @@
     .coverage a[aria-current="true"] { color: var(--gate); }
     .coverage .row-alternative { display: inline-block; margin-left: 8px; font-size: .85em; font-weight: 400; }
     .layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) 280px; }
-    .area-use { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+    .area-use { display: grid; gap: 8px; margin: 12px 0 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
     .area-use h2 { font-size: 1.13rem; }
     .area-use h3 { font-size: 1rem; margin: 0; }
     .area-use-links { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
@@ -94,7 +96,9 @@
     #download-edited-json:disabled { opacity: .65; cursor: default; }
     #areas-edited { color: var(--customized); }
     select { width: 100%; }
-    #area[data-customized], #area option[data-customized] { color: var(--customized); }
+    #area option, #area optgroup { color: var(--text); }
+    #area option[data-customized] { color: var(--customized); }
+    #area option[data-current] { font-weight: 650; }
     #area[data-customized] { border-color: var(--customized); }
     a { color: var(--selection); }
     a.button { text-decoration: none; }
@@ -138,15 +142,40 @@
       <span id="areas-unedited"></span>
     </p>
     <div class="draft-actions">
-      <button id="download-edited-json" type="button" aria-describedby="edited-json-status">Unduh semua JSON yang diedit</button>
-      <a class="button" id="my-drafts" href="editor.html?drafts=1#003">Opsi unduhan rancangan</a>
+      <button id="open-checkpoints" type="button">Area saya</button>
+      <details class="file-actions">
+        <summary>Berkas</summary>
+        <div class="file-action-menu">
+          <button id="download-edited-json" type="button" aria-describedby="edited-json-status">Unduh semua JSON yang diedit</button>
+          <a class="button" id="my-drafts" href="editor.html?drafts=1#003">Opsi unduhan rancangan</a>
+        </div>
+      </details>
     </div>
     <p id="edited-json-status" class="muted" role="status" hidden></p>
   </header>
-  <section class="coverage" aria-labelledby="coverage-title">
+  <dialog id="checkpoints" aria-labelledby="checkpoint-title">
+    <header>
+      <h2 id="checkpoint-title">Area saya</h2>
+      <form method="dialog"><button type="submit">Tutup</button></form>
+    </header>
+    <div class="checkpoint-controls">
+      <label>Cari area <input id="checkpoint-search" type="search" placeholder="Nomor atau nama area"></label>
+      <label>Status area
+        <select id="checkpoint-filter">
+          <option value="edited">Sudah diedit</option>
+          <option value="unedited">Belum diedit</option>
+          <option value="all">Semua area</option>
+        </select>
+      </label>
+    </div>
+    <p id="checkpoint-empty" role="status"></p>
+    <ul id="checkpoint-list"></ul>
+  </dialog>
+  <details class="coverage">
+    <summary id="coverage-title">Rekomendasi perluasan</summary>
+    <div class="coverage-content">
     <div class="coverage-head">
       <div>
-        <h2 id="coverage-title">Rekomendasi perluasan</h2>
         <p id="coverage-area" class="muted"></p>
       </div>
       <label class="field">Perangkat
@@ -214,7 +243,8 @@
         </table>
       </div>
     </details>
-  </section>
+    </div>
+  </details>
   <main class="layout">
     <section aria-label="Pratinjau area">
       <div class="toolbar">
@@ -230,6 +260,12 @@
       </div>
       <p class="details" id="download-status" role="status" hidden></p>
       <p class="details" id="dimensions" aria-live="polite"></p>
+      <div class="viewport">
+        <div class="map">
+          <img id="picture" alt="">
+          <canvas id="overlay" aria-label="Pilih tile dengan klik atau ketuk"></canvas>
+        </div>
+      </div>
       <section class="area-use" aria-labelledby="area-use-title">
         <h2 id="area-use-title"></h2>
         <p id="area-use-summary"></p>
@@ -251,12 +287,6 @@
           </figure>
         </div>
       </section>
-      <div class="viewport">
-        <div class="map">
-          <img id="picture" alt="">
-          <canvas id="overlay" aria-label="Pilih tile dengan klik atau ketuk"></canvas>
-        </div>
-      </div>
     </section>
     <aside>
       <div class="section">
@@ -322,8 +352,11 @@
     let attributes;
     let customizedAreas = new Set();
     let customizationRequest = 0;
+    const draftStore = window.blueprintDrafts;
+    const checkpoints = draftStore.checkpointPanel(window.blueprintEditorData.maps, language);
 
     function markSelectedArea() {
+      draftStore.pinAreaOption(select);
       select.toggleAttribute("data-customized", customizedAreas.has(select.value));
     }
 
@@ -339,12 +372,13 @@
     async function refreshCustomizedAreas() {
       const turn = ++customizationRequest;
       try {
-        const drafts = await window.blueprintDrafts.customized(window.blueprintEditorData.maps, alternatives);
+        const drafts = await draftStore.customized(window.blueprintEditorData.maps, alternatives);
         if (turn !== customizationRequest) return;
         const areas = new Set(drafts.map(({id}) => id));
         get("draft-area-count").hidden = false;
         language.setMessage(get("areas-edited"), "{count} area diedit", {count:areas.size});
         language.setMessage(get("areas-unedited"), "{count} area belum diedit", {count:allMaps.length - areas.size});
+        checkpoints.update(drafts.map(({id, mode}) => draftStore.key(id, mode)));
         if (areas.size === customizedAreas.size && [...areas].every(id => customizedAreas.has(id))) return;
         customizedAreas = areas;
         paintCustomizedOptions();
@@ -672,6 +706,7 @@
       select.value = id;
       showArea(id);
       renderCoverageList();
+      checkpoints.render();
       if (position) selectTile(position.x, position.y);
     });
     localizeAtlas();
@@ -680,6 +715,7 @@
     renderCoverageList();
     addEventListener("pageshow", refreshCustomizedAreas);
     addEventListener("focus", refreshCustomizedAreas);
+    draftStore.onExternalChange(refreshCustomizedAreas);
   })();
   </script>
 </body>

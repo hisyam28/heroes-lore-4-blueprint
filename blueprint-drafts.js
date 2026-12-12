@@ -5,6 +5,7 @@ window.blueprintDrafts = (() => {
   const previous = "hl4-blueprint-extension-v2";
   const rotated = "hl4-blueprint-extension-v4";
   const store = "drafts";
+  const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("hl4-blueprint-drafts") : null;
   let database;
 
   function key(id, mode) {
@@ -46,6 +47,14 @@ window.blueprintDrafts = (() => {
     const db = await openDatabase();
     if (db) await transact(db, "readwrite", records => records.put(content, key(id, mode)));
     else localStorage.setItem(key(id, mode), content);
+    changes?.postMessage(key(id, mode));
+  }
+
+  function onExternalChange(refresh) {
+    changes?.addEventListener("message", refresh);
+    window.addEventListener("storage", ({key: changed}) => {
+      if (changed === null || changed.startsWith(current + ":") || changed.startsWith(previous + ":")) refresh();
+    });
   }
 
   function hasEdits(design, baseline) {
@@ -109,5 +118,89 @@ window.blueprintDrafts = (() => {
     return entries.filter(({id, design}) => design && design.sourceMapSha256 === maps[id].sha256);
   }
 
-  return {current, previous, rotated, key, load, save, collect, customized, hasEdits};
+  function checkpointPanel(maps, language, onOpen) {
+    const dialog = document.getElementById("checkpoints");
+    const search = document.getElementById("checkpoint-search");
+    const filter = document.getElementById("checkpoint-filter");
+    const list = document.getElementById("checkpoint-list");
+    const empty = document.getElementById("checkpoint-empty");
+    let saved = new Set();
+    let loading = true;
+
+    function render() {
+      if (!dialog.open) return;
+      const term = search.value.trim().toLocaleLowerCase();
+      const links = [];
+      for (const [id, map] of Object.entries(maps)) {
+        const modes = ["draft", "alternative"].filter(mode => saved.has(key(id, mode)));
+        if ((filter.value === "edited" && !modes.length) ||
+            (filter.value === "unedited" && modes.length)) continue;
+        const label = `${id} · ${language.names(map.names).join(" / ")}`;
+        if (!label.toLocaleLowerCase().includes(term)) continue;
+        const row = document.createElement("li");
+        const title = document.createElement("strong");
+        title.textContent = label;
+        row.toggleAttribute("data-customized", Boolean(modes.length));
+        row.append(title, ...((modes.length ? modes : ["draft"]).map(mode => {
+          const link = document.createElement("a");
+          link.href = language.link("editor.html", "#" + id, mode === "alternative" ? {edit:"alternative"} : {});
+          link.textContent = language.t(mode === "alternative" ? "Alternatif editan"
+            : modes.length ? "Buka rancangan" : "Edit perluasan");
+          if (onOpen) link.addEventListener("click", event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            dialog.close();
+            onOpen(id, mode);
+          });
+          return link;
+        })));
+        links.push(row);
+      }
+      list.replaceChildren(...links);
+      empty.hidden = links.length > 0;
+      empty.textContent = language.t(loading ? "Memuat rancangan…" :
+        filter.value === "edited" && !saved.size && !term
+          ? "Belum ada rancangan yang dikerjakan." : "Tidak ada area yang cocok.");
+    }
+    document.getElementById("open-checkpoints").addEventListener("click", () => {
+      dialog.showModal();
+      render();
+      search.focus();
+    });
+    search.addEventListener("input", render);
+    filter.addEventListener("change", render);
+    return {
+      update(keys) {
+        saved = new Set(keys);
+        loading = false;
+        render();
+      },
+      render,
+    };
+  }
+
+  const areaGroups = new WeakMap();
+  function pinAreaOption(menu, id = menu.value) {
+    const selected = [...menu.options].find(option => option.value === id);
+    if (!selected) return;
+    const previous = menu.firstElementChild;
+    if (previous?.hasAttribute("data-current") && previous !== selected) {
+      const group = areaGroups.get(previous);
+      const next = [...group.children].find(option => option.value > previous.value);
+      previous.removeAttribute("data-current");
+      group.insertBefore(previous, next ?? null);
+      group.hidden = false;
+    }
+    if (selected.parentElement !== menu) {
+      const group = selected.parentElement;
+      areaGroups.set(selected, group);
+      selected.setAttribute("data-current", "");
+      menu.prepend(selected);
+      group.hidden = !group.childElementCount;
+    }
+    menu.value = id;
+  }
+
+  return {current, previous, rotated, key, load, save, collect, customized, hasEdits,
+    onExternalChange, checkpointPanel, pinAreaOption};
 })();

@@ -36,7 +36,11 @@ Atlas dan editor blueprint untuk **97 area** Heroes Lore 4. Gunakan editor untuk
 | **P**, **T** | Buka atau tutup pratinjau, serta tampilkan atau sembunyikan penanda masuk dan keluar |
 | **Delete**, **Ctrl+Z**, **Ctrl+Shift+Z** | Hapus objek terpilih, urungkan, dan ulangi |
 
-Editor otomatis menyimpan perubahan per area. Buka alamat yang sama dengan profil browser yang sama untuk melanjutkan. Klik **Unduh semua JSON yang diedit** di atlas atau editor untuk mengambil satu ZIP berisi JSON setiap rancangan yang dikerjakan, termasuk alternatif yang sudah diedit. Pilih **Opsi unduhan rancangan** untuk menyertakan PNG polos atau PNG berarsir dengan penggaris. Untuk memulihkan rancangan, ekstrak ZIP lalu pilih berkas area lewat **Buka JSON**.
+Editor otomatis menyimpan perubahan per area. Buka **Area saya** di atlas atau editor untuk mencari berdasarkan nomor atau nama, menyaring **Sudah diedit** atau **Belum diedit**, dan langsung melanjutkan rancangan sendiri atau alternatif yang diedit. Gunakan alamat dan profil browser yang sama untuk membuka simpanan.
+
+Untuk menyalin antararea, tekan **M**, seret untuk memilih tile dan objek, lalu tekan **Ctrl+C**. Buka area tujuan dan pilih **Tempel blok** atau tekan **Ctrl+V**, lalu klik posisi di sisi perluasan. Editor menampilkan nomor area sumber dan menyimpan blok terakhir di browser. Tekstur, arah, layer, dan opasitas ikut disalin.
+
+Di menu **Berkas**, pilih **Unduh semua JSON yang diedit** untuk mengambil satu ZIP. **Opsi unduhan rancangan** menyertakan pilihan PNG polos atau PNG berarsir dengan penggaris. Untuk memulihkan rancangan, ekstrak ZIP lalu pilih berkas area lewat **Buka JSON**.
 
 Label hijau **Diedit** menandai area yang punya rancangan perluasan tersimpan. Penanda tampil di pilihan area dan tabel rekomendasi. Bagian atas halaman menampilkan jumlah area diedit dan belum diedit.
 
@@ -76,7 +80,9 @@ A map atlas and blueprint editor for **97 areas** in Heroes Lore 4. Use the edit
 
 The editor automatically saves changes for each area. Reopen the same address in the same browser profile to continue. Use **Download all edited JSON files** in the atlas or editor for a single ZIP with every edited draft, including edited alternatives. Use **Draft download options** to include plain PNGs or shaded PNGs with rulers. To restore a draft, extract the ZIP and choose the area file with **Open JSON**.
 
-The green **Edited** label marks areas with a saved expansion draft. It appears in the area selectors and the recommendations table. The top of the page shows the number of edited and unedited areas.
+Use **My areas** in the atlas or editor to search by area number or name, filter by edit status, and reopen a draft or an edited alternative. The **Files** menu contains the bulk JSON download and the export options. Green **Edited** labels and the counters at the top update when a draft is saved in another tab.
+
+To copy between areas, press **M**, drag over the tiles and objects, then press **Ctrl+C**. Open the destination area, choose **Paste block** or press **Ctrl+V**, and click in the extension. The editor displays the source area and keeps the most recently copied block in the browser. Textures, orientation, layers, and opacity are copied with it.
 
 ## 한국어
 
@@ -114,4 +120,6 @@ The green **Edited** label marks areas with a saved expansion draft. It appears 
 
 편집기는 구역별 변경 사항을 자동으로 저장합니다. 같은 브라우저 프로필에서 같은 주소를 열면 이어서 작업할 수 있습니다. 지도 도감 또는 편집기에서 **편집한 JSON 모두 다운로드**를 선택하면 직접 편집한 대안을 포함하여 작업한 초안을 하나의 ZIP으로 내려받을 수 있습니다. **초안 다운로드 옵션**에서 일반 PNG 또는 빗금 및 눈금자가 있는 PNG를 함께 받을 수 있습니다. 초안을 복원하려면 ZIP을 푼 뒤 **JSON 열기**에서 해당 구역 파일을 선택하세요.
 
-초록색 **편집됨** 표시는 저장된 확장 초안이 있는 구역을 나타냅니다. 구역 선택 목록과 권장 사항 표에서 확인할 수 있습니다. 페이지 상단에는 편집한 구역과 편집하지 않은 구역의 수가 표시됩니다.
+도감이나 편집기의 **내 구역**에서 구역 번호와 이름으로 검색하고, 편집 상태를 기준으로 필터링하거나 초안과 편집한 대안을 다시 열 수 있습니다. **파일** 메뉴에서 JSON 일괄 다운로드와 내보내기 옵션을 선택합니다. 다른 탭에 초안을 저장하면 초록색 **편집됨** 표시와 상단의 구역 수가 갱신됩니다.
+
+다른 구역으로 복사하려면 **M**을 누르고 드래그하여 타일과 오브젝트를 선택한 뒤 **Ctrl+C**를 누르세요. 대상 구역에서 **블록 붙여넣기** 또는 **Ctrl+V**를 선택하고 확장 영역을 클릭합니다. 편집기는 원본 구역 번호를 표시하고 마지막으로 복사한 블록을 브라우저에 보관합니다. 텍스처, 방향, 레이어, 불투명도도 함께 복사됩니다.

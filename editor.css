@@ -41,7 +41,10 @@ label { display: grid; gap: 4px; min-width: 0; }
 #areas-edited { color: var(--customized); }
 .map-settings { align-items: end; margin-bottom: 12px; }
 .area-field { flex: 1 1 215px; }
-select[data-customized], option[data-customized] { color: var(--customized); }
+.area-field option, .area-field optgroup,
+.preview-area-field option, .preview-area-field optgroup { color: var(--text); }
+.area-field option[data-customized], .preview-area-field option[data-customized] { color: var(--customized); }
+option[data-current] { font-weight: 650; }
 select[data-customized] { border-color: var(--customized); }
 .edges { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; min-width: 0; border: 0; }
 .edges legend { padding: 0; }

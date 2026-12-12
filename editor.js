@@ -17,8 +17,10 @@ const pendingDrafts = new Map();
 const customizedKeys = new Set();
 const BLOCK_SPRITE = -1;
 const LAST_AREA_KEY = "hl4-blueprint-last-area";
+const BLOCK_CLIPBOARD_KEY = "hl4-blueprint-block-clipboard-v1";
 const SIDES = ["left", "right", "top", "bottom"];
 const $ = (id) => document.getElementById(id);
+const numberIn = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const mapArt = window.blueprintMapArt;
 const {download, downloadPng, paintBaseHatch, paintExtensionHatch} = window.blueprintPng;
 const {makeCanvas, byteArray, loadImage, tileArt, spriteArt, opacityWeight, loadLibrary} = mapArt;
@@ -142,7 +144,7 @@ let camera = { x:0, y:0, scale:1 };
 let panAction;
 let regionAction;
 let blockSelection;
-let blockClipboard;
+let blockClipboard = loadBlockClipboard();
 let blockTarget;
 let placingBlock = false;
 let rotatingBlock = false;
@@ -355,9 +357,53 @@ function exportDraft() {
   };
 }
 
+function checkObject(record, minX, minY, maxX, maxY, schema, map) {
+  const {sprite, layer, x, y, flags, effect, extra, block} = record ?? {};
+  const isBlock = sprite === BLOCK_SPRITE && schema === ROTATED_SCHEMA && block;
+  const validSprite = numberIn(sprite, 0, 255) && Object.hasOwn(DATA.sprites, sprite)
+    && (schema !== PREVIOUS_SCHEMA || map.sprites.includes(sprite));
+  if ((!isBlock && !validSprite) || !numberIn(layer, 0, 3)
+    || !numberIn(x, minX, maxX - 1) || !numberIn(y, minY, maxY - 1) || !numberIn(flags, 0, 127)
+    || !numberIn(effect, 0, 255) || !numberIn(extra, 0, 255)) {
+    throw new Error("Ada objek dari luar palet atau batas perluasan.");
+  }
+  return {sprite, layer, x, y, flags, effect, extra, ...(isBlock ? {block:checkBlock(block)} : {})};
+}
+
+function checkBlock({width, height, angle, mirrorX, mirrorY, tiles, objects}) {
+  if (!numberIn(width, 1, MAX_WIDTH) || !numberIn(height, 1, MAX_WIDTH)
+    || !Number.isFinite(angle) || Math.abs(angle) > 180 || typeof mirrorX !== "boolean" || typeof mirrorY !== "boolean"
+    || !Array.isArray(tiles) || tiles.length > width * height || !Array.isArray(objects)) {
+    throw new Error("Bentuk atau sudut blok tidak valid.");
+  }
+  const cleanTiles = tiles.map((entry) => {
+    const {x, y, code, attr, bank} = entry ?? {};
+    if (!numberIn(x, 0, width - 1) || !numberIn(y, 0, height - 1) || !numberIn(code, 0, 254)
+      || !numberIn(attr, 0, 255) || !numberIn(bank, 0, 255) || !DATA.banks[bank] || (code & 31) >= DATA.banks[bank][0]) {
+      throw new Error("Ada tile blok yang tidak valid.");
+    }
+    return {x, y, code, attr, bank};
+  });
+  return {width, height, angle, mirrorX, mirrorY, tiles:cleanTiles,
+    objects:objects.map((object) => checkObject(object, 0, 0, width * TILE, height * TILE, ROTATED_SCHEMA))};
+}
+
+function loadBlockClipboard() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(BLOCK_CLIPBOARD_KEY));
+    if (Object.hasOwn(DATA.maps, stored?.source)) return { ...checkBlock(stored), source:stored.source };
+  } catch { /* The in-page clipboard is still available when browser storage is restricted. */ }
+  return undefined;
+}
+
+function saveBlockClipboard() {
+  if (!blockClipboard) return;
+  try { localStorage.setItem(BLOCK_CLIPBOARD_KEY, JSON.stringify(blockClipboard)); }
+  catch { /* Area changes in this editor still keep the block. */ }
+}
+
 function validateDraft(input, map) {
   const size = input?.extension;
-  const numberIn = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
   const padding = Object.fromEntries(SIDES.map((side) => [side, size?.[side]]));
   const limit = bounds(padding, map);
   if (![SCHEMA, PREVIOUS_SCHEMA, ROTATED_SCHEMA].includes(input?.schema) || input.sourceMapSha256 !== map.sha256
@@ -389,40 +435,9 @@ function validateDraft(input, map) {
     const bank = DATA.banks[extraBank ?? map.banks[(attr >> 2) & 3]];
     if (!bank || (code !== 255 && (code & 31) >= bank[0])) throw new Error("Tile memakai set yang tidak ada di area ini.");
   }
-  function checkObject(record, minX, minY, maxX, maxY) {
-    const {sprite, layer, x, y, flags, effect, extra, block} = record ?? {};
-    const isBlock = sprite === BLOCK_SPRITE && input.schema === ROTATED_SCHEMA && block;
-    const validSprite = numberIn(sprite, 0, 255) && Object.hasOwn(DATA.sprites, sprite)
-      && (input.schema !== PREVIOUS_SCHEMA || map.sprites.includes(sprite));
-    if ((!isBlock && !validSprite) || !numberIn(layer, 0, 3)
-      || !numberIn(x, minX, maxX - 1) || !numberIn(y, minY, maxY - 1) || !numberIn(flags, 0, 127)
-      || !numberIn(effect, 0, 255) || !numberIn(extra, 0, 255)) {
-      throw new Error("Ada objek dari luar palet atau batas perluasan.");
-    }
-    const object = {sprite, layer, x, y, flags, effect, extra};
-    if (isBlock) object.block = checkBlock(block);
-    return object;
-  }
-  function checkBlock({width, height, angle, mirrorX, mirrorY, tiles, objects}) {
-    if (!numberIn(width, 1, MAX_WIDTH) || !numberIn(height, 1, MAX_WIDTH)
-      || !Number.isFinite(angle) || Math.abs(angle) > 180 || typeof mirrorX !== "boolean" || typeof mirrorY !== "boolean"
-      || !Array.isArray(tiles) || tiles.length > width * height || !Array.isArray(objects)) {
-      throw new Error("Bentuk atau sudut blok tidak valid.");
-    }
-    const cleanTiles = tiles.map((entry) => {
-      const {x, y, code, attr, bank} = entry ?? {};
-      if (!numberIn(x, 0, width - 1) || !numberIn(y, 0, height - 1) || !numberIn(code, 0, 254)
-        || !numberIn(attr, 0, 255) || !numberIn(bank, 0, 255) || !DATA.banks[bank] || (code & 31) >= DATA.banks[bank][0]) {
-        throw new Error("Ada tile blok yang tidak valid.");
-      }
-      return {x, y, code, attr, bank};
-    });
-    return {width, height, angle, mirrorX, mirrorY, tiles:cleanTiles,
-      objects:objects.map((object) => checkObject(object, 0, 0, width * TILE, height * TILE))};
-  }
   const objects = input.objects.map((record) => {
     const coordinateLimit = MAX_WIDTH * TILE * 2;
-    const object = checkObject(record, -coordinateLimit, -coordinateLimit, coordinateLimit, coordinateLimit);
+    const object = checkObject(record, -coordinateLimit, -coordinateLimit, coordinateLimit, coordinateLimit, input.schema, map);
     if (!objectInExtension(object, limit, map) && (isOriginalPoint(object, map) || !within(object, limit))) {
       throw new Error("Tidak ada bagian objek yang berada di perluasan.");
     }
@@ -450,15 +465,15 @@ async function persist() {
   saveState("saving", "Menyimpan perubahan…");
   try {
     await draftStore.save(id, mode, snapshot.content);
-    await customizationReady;
+    if (pendingDrafts.get(key) !== snapshot) return;
+    pendingDrafts.delete(key);
+    draftSaveRevision++;
     if (customized !== customizedKeys.has(key)) {
       if (customized) customizedKeys.add(key);
       else customizedKeys.delete(key);
       paintCustomizedAreas();
       paintDraftCounts();
     }
-    if (pendingDrafts.get(key) !== snapshot) return;
-    pendingDrafts.delete(key);
     if (ready && id === area && mode === draftMode) {
       saveState("saved", mode === "alternative"
         ? "Alternatif editan Area {area} tersimpan di browser." : "Area {area} tersimpan di browser.", {area:id});
@@ -911,6 +926,7 @@ async function openArea(id, imported, mode = "draft") {
   try { localStorage.setItem(LAST_AREA_KEY, id); }
   catch { /* The explicit URL still identifies the current area. */ }
   ready = true;
+  $("block-rotation").value = $("block-angle").value = blockClipboard?.angle ?? 0;
   $("draft-mode").disabled = false;
   $("preview-edit-alternative").disabled = false;
   for (const button of [$("png"), $("png-reference"), $("json"), $("save")]) button.disabled = false;
@@ -962,11 +978,14 @@ function syncBlockControls() {
   const info = $("block-info");
   if (rotatingBlock) info.textContent = t("Seret mengelilingi tanda ↻ untuk memutar. Tekan R lagi atau pilih Tempel blok untuk menaruhnya.");
   else if (placingBlock) info.textContent = t("Klik sudut kiri atas tujuan pada area tambahan.");
-  else if (blockClipboard) info.textContent = t("Disalin {width} × {height} tile · {count} objek.",
-    {...blockClipboard, count:blockClipboard.objects.length});
   else if (blockSelection) info.textContent = t("{width} × {height} tile dipilih.",
     {width:blockSelection.right - blockSelection.left, height:blockSelection.bottom - blockSelection.top});
   else info.textContent = "";
+  const note = $("block-clipboard-info");
+  note.hidden = !blockClipboard;
+  note.textContent = blockClipboard ? t("Area {source} disalin · {width} × {height} tile · {count} objek",
+    {...blockClipboard, count:blockClipboard.objects.length}) : "";
+  $("paste-copied-area").hidden = !blockClipboard || tool === "block";
 }
 
 function selectBlock({from, to}) {
@@ -999,7 +1018,8 @@ function copyBlock() {
   const objects = [...baseObjects, ...draft.objects]
     .filter(({x,y}) => x >= left * TILE && x < right * TILE && y >= top * TILE && y < bottom * TILE)
     .map((object) => ({...object, x:object.x - left * TILE, y:object.y - top * TILE}));
-  blockClipboard = { width:right - left, height:bottom - top, tiles, objects, mirrorX:false, mirrorY:false, angle:0 };
+  blockClipboard = {source:area, width:right - left, height:bottom - top, tiles, objects, mirrorX:false, mirrorY:false, angle:0};
+  saveBlockClipboard();
   blockRotationPivot = undefined;
   $("block-rotation").value = $("block-angle").value = 0;
   syncBlockControls();
@@ -1022,6 +1042,7 @@ function changeBlockAngle(raw, field) {
 
 function refreshBlockMirror() {
   renderedBlocks.delete(blockClipboard);
+  saveBlockClipboard();
   syncBlockControls();
   requestDraw();
 }
@@ -1235,6 +1256,12 @@ function startPaste() {
   requestDraw();
 }
 
+function pasteCopiedBlock() {
+  if (!ready || !blockClipboard) return;
+  if (tool !== "block") setTool("block");
+  if (!placingBlock || rotatingBlock) startPaste();
+}
+
 function showRegion() {
   const {left, top, right, bottom} = rectangle(regionAction.from, regionAction.to);
   const preview = $("region-preview");
@@ -1381,8 +1408,10 @@ function endNavigation(event) {
     panAction = undefined;
     viewport.classList.remove("grabbing");
   } else if (blockRotationAction?.id === event.pointerId) {
-    if (event.type === "pointerup") dragBlockRotation(event);
-    else changeBlockAngle(blockRotationAction.angle);
+    if (event.type === "pointerup") {
+      dragBlockRotation(event);
+      saveBlockClipboard();
+    } else changeBlockAngle(blockRotationAction.angle);
     blockRotationAction = undefined;
   } else if (regionAction?.id === event.pointerId) {
     const region = regionAction;
@@ -2321,10 +2350,16 @@ for (const [id, map] of Object.entries(DATA.maps).sort(([a], [b]) => a.localeCom
   groups.get(map.names[0]).push([id, map.names[1]]);
 }
 const areaMenus = [$("area"), $("preview-area-select")];
+const checkpoints = draftStore.checkpointPanel(DATA.maps, language, (id, mode) => {
+  openArea(id, undefined, mode).catch(error => status(error.message));
+});
+let draftSaveRevision = 0;
+let draftProgressRequest = 0;
 const isCustomized = (id) => customizedKeys.has(draftStore.key(id, "draft"))
   || customizedKeys.has(draftStore.key(id, "alternative"));
 
 function markCustomizedSelection(menu) {
+  draftStore.pinAreaOption(menu);
   menu.toggleAttribute("data-customized", isCustomized(menu.value));
 }
 
@@ -2345,13 +2380,28 @@ function paintDraftCounts() {
   language.setMessage($("areas-edited"), "{count} area diedit", {count:edited});
   language.setMessage($("areas-unedited"), "{count} area belum diedit", {count:ids.length - edited});
   $("draft-area-count").hidden = false;
+  checkpoints.update(customizedKeys);
 }
 
-const customizationReady = draftStore.customized(DATA.maps, ALTERNATIVES).then(entries => {
-  for (const {id, mode} of entries) customizedKeys.add(draftStore.key(id, mode));
-  paintCustomizedAreas();
-  paintDraftCounts();
-}).catch(error => console.warn("Could not read the customization status.", error));
+async function refreshDraftProgress() {
+  const turn = ++draftProgressRequest;
+  const revision = draftSaveRevision;
+  try {
+    const entries = await draftStore.customized(DATA.maps, ALTERNATIVES);
+    if (turn !== draftProgressRequest) return;
+    if (revision !== draftSaveRevision) return refreshDraftProgress();
+    customizedKeys.clear();
+    for (const {id, mode} of entries) customizedKeys.add(draftStore.key(id, mode));
+    paintCustomizedAreas();
+    paintDraftCounts();
+  } catch (error) {
+    console.warn("Could not read the customization status.", error);
+  }
+}
+refreshDraftProgress();
+draftStore.onExternalChange(refreshDraftProgress);
+window.addEventListener("pageshow", refreshDraftProgress);
+window.addEventListener("focus", refreshDraftProgress);
 
 function localizeAreaMenus() {
   const mapGroups = [...groups].map(([label, entries]) => {
@@ -2397,6 +2447,14 @@ for (const button of document.querySelectorAll("[data-tool]")) {
   button.addEventListener("click", () => setTool(button.dataset.tool));
 }
 $("copy-block").addEventListener("click", copyBlock);
+$("paste-copied-area").addEventListener("click", pasteCopiedBlock);
+window.addEventListener("storage", (event) => {
+  if (event.key !== BLOCK_CLIPBOARD_KEY) return;
+  blockClipboard = loadBlockClipboard();
+  $("block-rotation").value = $("block-angle").value = blockClipboard?.angle ?? 0;
+  blockRotationAction = undefined;
+  if (ready) finishBlockPaste();
+});
 $("paste-block").addEventListener("click", startPaste);
 $("rotate-block-cursor").addEventListener("click", toggleBlockRotation);
 for (const [axis, key] of [["x", "mirrorX"], ["y", "mirrorY"]]) {
@@ -2408,12 +2466,15 @@ for (const [axis, key] of [["x", "mirrorX"], ["y", "mirrorY"]]) {
 for (const id of ["block-rotation", "block-angle"]) {
   const field = $(id);
   field.addEventListener("input", () => changeBlockAngle(field.valueAsNumber, field));
+  field.addEventListener("change", () => {
+    changeBlockAngle(field.valueAsNumber);
+    saveBlockClipboard();
+  });
 }
-$("block-angle").addEventListener("change", () => {
-  changeBlockAngle($("block-angle").valueAsNumber);
-  if (blockClipboard) $("block-angle").value = blockClipboard.angle;
+$("reset-rotation").addEventListener("click", () => {
+  changeBlockAngle(0);
+  saveBlockClipboard();
 });
-$("reset-rotation").addEventListener("click", () => changeBlockAngle(0));
 for (const id of ["region-fill", "erase-region"]) {
   $(id).addEventListener("change", () => {
     samplingRegion = false;
@@ -2668,9 +2729,11 @@ $("import-file").addEventListener("change", async () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (!ready || draftsDialog.open || event.target.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
   const key = event.key.toLowerCase();
   const command = event.ctrlKey || event.metaKey;
+  const typing = event.target.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])");
+  const pasteAfterAreaChange = event.target === $("area") && command && key === "v";
+  if (!ready || draftsDialog.open || (typing && !pasteAfterAreaChange)) return;
   const singleKey = !command && !event.altKey && !event.shiftKey;
   if (previewDialog.open) {
     if (singleKey && ["p", "t"].includes(key)) {
@@ -2709,10 +2772,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (command && key === "v" && blockClipboard && !event.altKey && !event.shiftKey) {
     event.preventDefault();
-    if (!event.repeat) {
-      if (tool !== "block") setTool("block");
-      if (!placingBlock || rotatingBlock) startPaste();
-    }
+    if (!event.repeat) pasteCopiedBlock();
     return;
   }
   if (singleKey && (toolKeys.has(key) || ["p", "t"].includes(key))) {
@@ -2780,6 +2840,7 @@ function openLinkedArea(id) {
 }
 language.mount(() => {
   localizeAreaMenus();
+  checkpoints.render();
   if (!ready) return;
   $("back").href = language.link("index.html", "#" + area);
   updateMeta();
