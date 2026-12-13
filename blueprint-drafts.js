@@ -6,18 +6,23 @@ window.blueprintDrafts = (() => {
   const rotated = "hl4-blueprint-extension-v4";
   const store = "drafts";
   const disk = window.blueprintDisk;
+  const fromFile = location.protocol === "file:";
+  const fallbackPrefix = "hl4-blueprint-offline:";
   const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("hl4-blueprint-drafts") : null;
   let database;
+  let workspaceDrafts;
 
-  function showWorkspaceLink() {
-    if (location.protocol !== "file:") return;
-    const link = document.getElementById("open-workspace-storage");
-    if (!link) return;
-    const url = new URL(link.href);
-    url.hash = location.hash || url.hash;
-    link.href = url.href;
-    link.hidden = false;
-    document.getElementById("storage-location").hidden = false;
+  function readWorkspaceDrafts() {
+    if (!workspaceDrafts) {
+      workspaceDrafts = fromFile ? new Promise(resolve => {
+        const script = document.createElement("script");
+        script.src = "../../work/blueprint-data/offline-drafts.js";
+        script.onload = () => resolve(window.blueprintOfflineDrafts ?? {});
+        script.onerror = () => resolve({});
+        document.head.append(script);
+      }) : Promise.resolve({});
+    }
+    return workspaceDrafts;
   }
 
   function key(id, mode) {
@@ -39,7 +44,9 @@ window.blueprintDrafts = (() => {
           clearTimeout(timer);
           reject(error);
         }
-        request.onupgradeneeded = () => request.result.createObjectStore(store);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store);
+        };
         request.onblocked = () => fail(new Error("Opening the draft database is blocked"));
         request.onerror = () => fail(request.error);
         request.onsuccess = () => {
@@ -97,20 +104,76 @@ window.blueprintDrafts = (() => {
       ?? (mode === "draft" ? localStorage.getItem(`${previous}:${id}`) : null);
   }
 
+  function fallbackKey(recordKey) {
+    return fallbackPrefix + recordKey;
+  }
+
+  function chooseDraft(id, mode, stored, workspace) {
+    const recordKey = key(id, mode);
+    const recovered = workspace[recordKey];
+    let browser = stored;
+    try {
+      if (fromFile) {
+        const fallback = localStorage.getItem(fallbackKey(recordKey));
+        if (fallback !== null) return fallback;
+      }
+      browser ??= legacy(id, mode);
+    } catch (error) {
+      if (browser == null && !recovered) throw error;
+    }
+    if (recovered?.previous != null && browser !== recovered.content) {
+      // Only replace a browser copy that still matches the known earlier revision.
+      try {
+        if (JSON.stringify(JSON.parse(browser)) === JSON.stringify(JSON.parse(recovered.previous))) return recovered.content;
+      } catch { /* Keep a browser record that differs from the earlier revision. */ }
+    }
+    return browser ?? recovered?.content ?? null;
+  }
+
+  async function readBrowser(read) {
+    try {
+      const db = await openDatabase();
+      return db ? await read(db) : undefined;
+    } catch (error) {
+      if (!fromFile) throw error;
+      return undefined;
+    }
+  }
+
   async function load(id, mode) {
     if (disk) return disk.load(id, mode);
-    const db = await openDatabase();
-    return (db && await transact(db, "readonly", records => records.get(key(id, mode)))) ?? legacy(id, mode);
+    const [stored, workspace] = await Promise.all([
+      readBrowser(db => transact(db, "readonly", records => records.get(key(id, mode)))),
+      readWorkspaceDrafts(),
+    ]);
+    return chooseDraft(id, mode, stored, workspace);
+  }
+
+  async function writeBrowser(recordKey, content) {
+    const fallback = fallbackKey(recordKey);
+    if (fromFile) {
+      try {
+        if (localStorage.getItem(fallback) !== null) {
+          localStorage.setItem(fallback, content);
+          return;
+        }
+      } catch { /* The IndexedDB write below can still succeed. */ }
+    }
+    const saved = await readBrowser(db =>
+      transact(db, "readwrite", records => records.put(content, recordKey)).then(() => true));
+    if (saved) {
+      if (fromFile) {
+        try { localStorage.removeItem(fallback); } catch { /* Storage is unavailable. */ }
+      }
+    } else {
+      localStorage.setItem(fromFile ? fallback : recordKey, content);
+    }
   }
 
   async function save(id, mode, content) {
     if (disk) {
       await disk.save(id, mode, content);
-    } else {
-      const db = await openDatabase();
-      if (db) await transact(db, "readwrite", records => records.put(content, key(id, mode)));
-      else localStorage.setItem(key(id, mode), content);
-    }
+    } else await writeBrowser(key(id, mode), content);
     changes?.postMessage(key(id, mode));
   }
 
@@ -120,20 +183,28 @@ window.blueprintDrafts = (() => {
       if (result.restored) changes?.postMessage("restore");
       return result;
     }
-    const db = await openDatabase();
-    if (!db) throw new Error("Blueprint needs IndexedDB to restore a backup");
+    const workspace = await readWorkspaceDrafts();
     let restored = 0;
-    await transact(db, "readwrite", records => {
+    const saved = await readBrowser(db => transact(db, "readwrite", records => {
       for (const {id, mode, content} of entries) {
         const recordKey = key(id, mode);
         const read = records.get(recordKey);
         read.onsuccess = () => {
-          if (read.result != null || legacy(id, mode) != null) return;
+          if (chooseDraft(id, mode, read.result, workspace) !== null) return;
           records.add(content, recordKey);
           restored++;
         };
       }
-    });
+    }).then(() => true));
+    if (!saved) {
+      if (!fromFile) throw new Error("Blueprint needs IndexedDB to restore a backup");
+      restored = 0;
+      for (const {id, mode, content} of entries) {
+        if (chooseDraft(id, mode, undefined, workspace) !== null) continue;
+        localStorage.setItem(fallbackKey(key(id, mode)), content);
+        restored++;
+      }
+    }
     if (restored) changes?.postMessage("restore");
     return {restored, existing:entries.length - restored};
   }
@@ -141,7 +212,8 @@ window.blueprintDrafts = (() => {
   function onExternalChange(refresh) {
     changes?.addEventListener("message", refresh);
     window.addEventListener("storage", ({key: changed}) => {
-      if (changed === null || changed.startsWith(current + ":") || changed.startsWith(previous + ":")) refresh();
+      if (changed === null || changed.startsWith(current + ":") || changed.startsWith(previous + ":")
+        || changed.startsWith(fallbackPrefix)) refresh();
     });
   }
 
@@ -178,20 +250,30 @@ window.blueprintDrafts = (() => {
       if (saved) changes?.postMessage(recordKey);
       return saved;
     }
+    const workspace = await readWorkspaceDrafts();
+    const fallback = fallbackKey(recordKey);
+    let currentFallback;
+    if (fromFile) {
+      try { currentFallback = localStorage.getItem(fallback); }
+      catch { /* The IndexedDB write below can still succeed. */ }
+    }
     let revised;
-    const db = await openDatabase();
-    if (db) {
-      await transact(db, "readwrite", records => {
+    if (currentFallback != null) {
+      revised = update(currentFallback);
+      if (revised !== undefined) localStorage.setItem(fallback, revised);
+    } else {
+      const saved = await readBrowser(db => transact(db, "readwrite", records => {
         const read = records.get(recordKey);
         read.onsuccess = () => {
-          revised = update(read.result ?? legacy(id, mode));
+          revised = update(chooseDraft(id, mode, read.result, workspace));
           if (revised !== undefined) records.put(revised, recordKey);
         };
         return read;
-      });
-    } else {
-      revised = update(legacy(id, mode));
-      if (revised !== undefined) localStorage.setItem(recordKey, revised);
+      }).then(() => true));
+      if (!saved) {
+        revised = update(chooseDraft(id, mode, undefined, workspace));
+        if (revised !== undefined) localStorage.setItem(fromFile ? fallback : recordKey, revised);
+      }
     }
     if (revised === undefined) return false;
     changes?.postMessage(recordKey);
@@ -199,12 +281,13 @@ window.blueprintDrafts = (() => {
   }
 
   async function collect(maps, alternatives, pending = new Map()) {
-    const db = disk ? null : await openDatabase();
     const records = new Map();
+    const workspace = disk ? {} : await readWorkspaceDrafts();
+    let readIndexedDB = false;
     if (disk) {
       for (const entry of await disk.entries()) records.set(key(entry.id, entry.mode), entry.content);
-    } else if (db) {
-      await transact(db, "readonly", saved => {
+    } else {
+      readIndexedDB = await readBrowser(db => transact(db, "readonly", saved => {
         const request = saved.openCursor();
         request.onsuccess = () => {
           const cursor = request.result;
@@ -214,16 +297,20 @@ window.blueprintDrafts = (() => {
           }
         };
         return request;
-      });
+      }).then(() => true));
     }
     const entries = [];
     for (const id of Object.keys(maps).sort()) {
       for (const mode of ["draft", "alternative"]) {
         const recordKey = key(id, mode);
-        let content = pending.get(recordKey) ?? records.get(recordKey);
-        if (content == null && !disk) {
-          try { content = legacy(id, mode); }
-          catch (error) { if (!db) throw error; }
+        let content = pending.get(recordKey);
+        if (content == null) {
+          const stored = records.get(recordKey);
+          if (disk) content = stored;
+          else {
+            try { content = chooseDraft(id, mode, stored, workspace); }
+            catch (error) { if (!readIndexedDB) throw error; }
+          }
         }
         if (content == null) continue;
         let design;
@@ -321,6 +408,6 @@ window.blueprintDrafts = (() => {
     };
   }
 
-  return {current, previous, rotated, key, load, save, restoreMissing, setFinal, collect, customized, hasEdits, showWorkspaceLink,
+  return {current, previous, rotated, key, load, save, restoreMissing, setFinal, collect, customized, hasEdits,
     onExternalChange, checkpointPanel};
 })();

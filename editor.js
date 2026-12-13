@@ -930,7 +930,6 @@ async function openArea(id, imported, mode = "draft") {
       }
     } catch {
       draftReadFailed = true;
-      draftStore.showWorkspaceLink();
       saveState("error", "Simpanan Area {area} gagal dibuka. Kamu bisa membuka cadangan JSON.", {area:id});
     }
   }
@@ -2446,7 +2445,6 @@ async function refreshDraftProgress() {
     paintDraftCounts();
   } catch (error) {
     if (turn !== draftProgressRequest) return;
-    draftStore.showWorkspaceLink();
     $("draft-area-count").hidden = false;
     $("areas-unedited").hidden = true;
     language.setMessage($("areas-edited"), "Rancangan di browser gagal dibaca.");
