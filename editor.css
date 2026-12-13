@@ -8,6 +8,7 @@
   --muted: #b5c3c2;
   --accent: #b9ddab;
   --customized: #a4e6b4;
+  --final: #ffe386;
   --seam: #f3d091;
   font: 15px/1.45 system-ui, sans-serif;
 }
@@ -45,14 +46,15 @@ label { display: grid; gap: 4px; min-width: 0; }
 .preview-area-field option, .preview-area-field optgroup { color: var(--text); }
 .area-field option[data-customized], .preview-area-field option[data-customized] { color: var(--customized); }
 select[data-customized] { border-color: var(--customized); }
+.area-field option[data-final], .preview-area-field option[data-final], select[data-final] { color: var(--final); border-color: var(--final); }
 .edges { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; min-width: 0; border: 0; }
 .edges legend { padding: 0; }
 .edges label { color: var(--muted); font-size: .82rem; }
 .edges input { width: 58px; }
 .check { display: flex; align-items: center; min-height: 37px; }
 .draft-final { padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
-.draft-final input { accent-color: var(--customized); }
-.draft-final:has(input:checked) { color: var(--customized); }
+.draft-final input { accent-color: var(--final); }
+.draft-final:has(input:checked) { color: var(--final); border-color: var(--final); }
 .draft-final:has(input:disabled) { opacity: .65; }
 .history { margin-left: auto; }
 .workbench { display: grid; grid-template-columns: minmax(220px, 285px) minmax(0, 1fr); gap: 14px; }

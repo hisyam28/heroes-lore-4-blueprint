@@ -17,6 +17,7 @@
   transform: rotate(45deg);
 }
 .area-picker-trigger[data-customized] { border-color: var(--customized); }
+.area-picker-trigger[data-final] { border-color: var(--final); color: var(--final); }
 .area-picker-options {
   position: fixed;
   inset: auto;
@@ -51,6 +52,7 @@
   scroll-margin-top: 2.25rem;
 }
 .area-picker-options button[data-customized] { color: var(--customized); }
+.area-picker-options button[data-final] { color: var(--final); }
 .area-picker-options button[aria-selected="true"] { background: #364a43; font-weight: 650; }
 .area-picker-options button:hover, .area-picker-options button:focus-visible { background: #3b494e; }
 .area-picker-options button:focus-visible { outline-offset: -2px; }

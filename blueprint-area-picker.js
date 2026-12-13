@@ -27,6 +27,7 @@
     function paint() {
       trigger.textContent = menu.selectedOptions[0]?.textContent || "";
       trigger.toggleAttribute("data-customized", menu.hasAttribute("data-customized"));
+      trigger.toggleAttribute("data-final", menu.hasAttribute("data-final"));
       trigger.disabled = menu.disabled || !menu.options.length;
       for (const option of menu.options) {
         const row = rows.get(option.value);
@@ -34,6 +35,7 @@
         row.textContent = option.textContent;
         row.setAttribute("aria-selected", String(option.selected));
         row.toggleAttribute("data-customized", option.hasAttribute("data-customized"));
+        row.toggleAttribute("data-final", option.hasAttribute("data-final"));
       }
     }
 

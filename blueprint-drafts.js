@@ -359,6 +359,7 @@ window.blueprintDrafts = (() => {
         const title = document.createElement("strong");
         title.textContent = label;
         row.toggleAttribute("data-customized", Boolean(modes.length));
+        row.toggleAttribute("data-final", modes.some(mode => saved.get(key(id, mode)) === true));
         row.append(title, ...((modes.length ? modes : ["draft"]).map(mode => {
           const link = document.createElement("a");
           link.href = language.link("editor.html", "#" + id, mode === "alternative" ? {edit:"alternative"} : {});

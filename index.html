@@ -18,6 +18,7 @@
       --gate: #ffe070;
       --selection: #abedff;
       --customized: #a4e6b4;
+      --final: #ffe386;
       font: 16px/1.5 system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
@@ -64,6 +65,7 @@
     .coverage th:first-child { text-align: left; }
     .coverage td { white-space: nowrap; }
     .coverage tr[data-customized] { background: #21362f; }
+    .coverage tr[data-final] { background: #38321f; }
     .customized-badge {
       display: inline-block; margin-inline-start: .55em; padding: 0 .45em;
       border-radius: 4px; background: #284638; color: var(--customized); font-size: .8em;
@@ -100,6 +102,8 @@
     #area option, #area optgroup { color: var(--text); }
     #area option[data-customized] { color: var(--customized); }
     #area[data-customized] { border-color: var(--customized); }
+    #area option[data-final], #area[data-final] { color: var(--final); border-color: var(--final); }
+    [data-final] > th .customized-badge { color: var(--final); background: #504323; }
     a { color: var(--selection); }
     a.button { text-decoration: none; }
     .check { display: flex; min-height: 39px; align-items: center; gap: 7px; }
@@ -355,20 +359,24 @@
     let selected;
     let attributes;
     let customizedAreas = new Set();
+    let finalAreas = new Set();
     let customizationRequest = 0;
     const draftStore = window.blueprintDrafts;
     const checkpoints = draftStore.checkpointPanel(window.blueprintEditorData.maps, language);
 
     function markSelectedArea() {
       select.toggleAttribute("data-customized", customizedAreas.has(select.value));
+      select.toggleAttribute("data-final", finalAreas.has(select.value));
       syncBlueprintAreaPicker(select);
     }
 
     function paintCustomizedOptions() {
       for (const option of select.options) {
         const customized = customizedAreas.has(option.value);
+        const final = finalAreas.has(option.value);
         option.toggleAttribute("data-customized", customized);
-        option.textContent = option.dataset.label + (customized ? ` · ${t("Diedit")}` : "");
+        option.toggleAttribute("data-final", final);
+        option.textContent = option.dataset.label + (customized ? ` · ${t(final ? "Final" : "Diedit")}` : "");
       }
       markSelectedArea();
     }
@@ -379,13 +387,16 @@
         const drafts = await draftStore.customized(window.blueprintEditorData.maps, alternatives);
         if (turn !== customizationRequest) return;
         const areas = new Set(drafts.map(({id}) => id));
+        const finals = new Set(drafts.filter(({design}) => design.final === true).map(({id}) => id));
         get("draft-area-count").hidden = false;
         get("areas-unedited").hidden = false;
         language.setMessage(get("areas-edited"), "{count} area diedit", {count:areas.size});
         language.setMessage(get("areas-unedited"), "{count} area belum diedit", {count:allMaps.length - areas.size});
         checkpoints.update(drafts.map(({id, mode, design}) => [draftStore.key(id, mode), design.final === true]));
-        if (areas.size === customizedAreas.size && [...areas].every(id => customizedAreas.has(id))) return;
+        if (areas.size === customizedAreas.size && [...areas].every(id => customizedAreas.has(id))
+          && finals.size === finalAreas.size && [...finals].every(id => finalAreas.has(id))) return;
         customizedAreas = areas;
+        finalAreas = finals;
         paintCustomizedOptions();
         renderCoverageList();
       } catch (error) {
@@ -464,6 +475,7 @@
         const row = document.createElement("tr");
         const customized = customizedAreas.has(id);
         row.toggleAttribute("data-customized", customized);
+        row.toggleAttribute("data-final", finalAreas.has(id));
         const heading = document.createElement("th");
         heading.scope = "row";
         const link = document.createElement("a");
@@ -473,7 +485,7 @@
         if (customized) {
           const badge = document.createElement("span");
           badge.className = "customized-badge";
-          badge.textContent = t("Diedit");
+          badge.textContent = t(finalAreas.has(id) ? "Final" : "Diedit");
           heading.append(badge);
         }
         if (Object.hasOwn(alternatives, id)) {

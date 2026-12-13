@@ -25,14 +25,15 @@
   border-left: 3px solid var(--border); padding: 7px 10px; background: var(--page);
 }
 #checkpoint-list li[data-customized] { border-left-color: var(--customized); }
+#checkpoint-list li[data-final] { border-left-color: var(--final); }
 #checkpoint-list strong { flex: 1 1 220px; font-weight: 550; overflow-wrap: anywhere; }
 #checkpoint-list a { font-size: .9rem; }
 .checkpoint-final {
   display: inline-block;
   padding: 0 6px;
-  border: 1px solid var(--customized);
+  border: 1px solid var(--final);
   border-radius: 4px;
-  color: var(--customized);
+  color: var(--final);
   font-size: .8em;
   font-weight: 650;
 }

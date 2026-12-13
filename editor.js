@@ -2399,9 +2399,12 @@ let draftSaveRevision = 0;
 let draftProgressRequest = 0;
 const isCustomized = (id) => customizedKeys.has(draftStore.key(id, "draft"))
   || customizedKeys.has(draftStore.key(id, "alternative"));
+const isFinal = (id) => customizedKeys.get(draftStore.key(id, "draft")) === true
+  || customizedKeys.get(draftStore.key(id, "alternative")) === true;
 
 function markCustomizedSelection(menu) {
   menu.toggleAttribute("data-customized", isCustomized(menu.value));
+  menu.toggleAttribute("data-final", isFinal(menu.value));
   syncBlueprintAreaPicker(menu);
 }
 
@@ -2409,8 +2412,10 @@ function paintCustomizedAreas() {
   for (const menu of areaMenus) {
     for (const option of menu.options) {
       const customized = isCustomized(option.value);
+      const final = isFinal(option.value);
       option.toggleAttribute("data-customized", customized);
-      option.textContent = option.dataset.label + (customized ? ` · ${t("Diedit")}` : "");
+      option.toggleAttribute("data-final", final);
+      option.textContent = option.dataset.label + (customized ? ` · ${t(final ? "Final" : "Diedit")}` : "");
     }
     markCustomizedSelection(menu);
   }
