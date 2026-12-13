@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor perluasan · Blueprint Heroes Lore 4</title>
-  <link rel="stylesheet" href="editor.css?v=edge-3">
+  <link rel="stylesheet" href="editor.css?v=final-1">
   <link rel="stylesheet" href="blueprint-checkpoints.css?v=edge-3">
   <link rel="stylesheet" href="blueprint-area-picker.css">
-  <script src="blueprint-i18n.js?v=edge-3" defer></script>
+  <script src="blueprint-i18n.js?v=final-1" defer></script>
   <script src="blueprint-coverage.js" defer></script>
   <script src="blueprint-alternatives.js" defer></script>
   <script src="editor-data.js" defer></script>
   <script src="blueprint-map-art.js?v=edge-3" defer></script>
   <script src="blueprint-png.js" defer></script>
   <script src="blueprint-zip.js?v=edge-3" defer></script>
-  <script src="blueprint-bulk.js?v=edge-3" defer></script>
+  <script src="blueprint-bulk.js?v=final-1" defer></script>
   <script src="blueprint-drafts.js?v=offline-1" defer></script>
   <script src="blueprint-area-picker.js" defer></script>
   <script src="editor-469-scenes.js" defer></script>
-  <script src="editor.js?v=offline-1" defer></script>
+  <script src="editor.js?v=final-1" defer></script>
 </head>
 <body>
   <header class="page-head">
@@ -27,6 +27,7 @@
       <h1>Editor perluasan peta</h1>
       <p id="draft-area-count" class="draft-area-count hint" aria-live="polite" hidden>
         <span id="areas-edited"></span>
+        <span id="areas-final"></span>
         <span id="areas-unedited"></span>
       </p>
     </div>
@@ -35,6 +36,7 @@
         <select data-language><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ko">한국어</option></select>
       </label>
       <button id="open-checkpoints" type="button">Area saya</button>
+      <button id="download-final-json" type="button" aria-describedby="edited-json-status">Unduh semua JSON Final</button>
       <button id="open-preview" type="button" title="P" aria-keyshortcuts="P">Pratinjau <kbd>P</kbd></button>
       <button id="open-alternative" type="button" hidden>Lihat alternatif</button>
       <button id="save" class="primary" type="button" disabled>Simpan rancangan</button>

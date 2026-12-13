@@ -126,16 +126,17 @@ window.blueprintBulk = (() => {
     return {zip:await window.blueprintZip(files), skippedImages};
   }
 
-  function bindDraftJsonDownload(button, status, collect) {
+  function bindDraftJsonDownload(button, status, collect, {finalMaps} = {}) {
     const {setMessage} = window.blueprintLanguage;
     button.addEventListener("click", async () => {
       button.disabled = true;
       status.hidden = false;
       setMessage(status, "Membaca rancangan yang tersimpan…");
       try {
-        const entries = (await collect()).filter(({design}) => design);
+        const entries = (await collect()).filter(({id, design}) => design &&
+          (!finalMaps || design.final === true && design.sourceMapSha256 === finalMaps[id].sha256));
         if (!entries.length) {
-          setMessage(status, "Belum ada rancangan yang dikerjakan.");
+          setMessage(status, finalMaps ? "Belum ada rancangan yang ditandai Final." : "Belum ada rancangan yang dikerjakan.");
           return;
         }
         const {zip} = await archiveDrafts({
@@ -145,7 +146,7 @@ window.blueprintBulk = (() => {
               ? "Menyusun arsip ZIP…" : "Menyiapkan rancangan {index} dari {total}…", {index, total});
           },
         });
-        png.download(zip, "hl4-rancangan-saya-json.zip");
+        png.download(zip, finalMaps ? "hl4-rancangan-final-json.zip" : "hl4-rancangan-saya-json.zip");
         setMessage(status, "ZIP untuk {count} rancangan siap diunduh.", {count:entries.length});
       } catch (error) {
         console.error(error);

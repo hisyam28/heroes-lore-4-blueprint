@@ -40,6 +40,7 @@ label { display: grid; gap: 4px; min-width: 0; }
 .page-head { justify-content: space-between; margin-bottom: 18px; }
 .draft-area-count { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
 #areas-edited { color: var(--customized); }
+#areas-final { color: var(--final); }
 .map-settings { align-items: end; margin-bottom: 12px; }
 .area-field { flex: 1 1 215px; }
 .area-field option, .area-field optgroup,

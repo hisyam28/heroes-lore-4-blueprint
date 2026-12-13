@@ -2425,7 +2425,9 @@ function paintDraftCounts() {
   const ids = Object.keys(DATA.maps);
   const edited = ids.filter(isCustomized).length;
   language.setMessage($("areas-edited"), "{count} area diedit", {count:edited});
+  language.setMessage($("areas-final"), "{count} area Final", {count:ids.filter(isFinal).length});
   language.setMessage($("areas-unedited"), "{count} area belum diedit", {count:ids.length - edited});
+  $("areas-final").hidden = false;
   $("areas-unedited").hidden = false;
   $("draft-area-count").hidden = false;
   checkpoints.update(customizedKeys);
@@ -2451,6 +2453,7 @@ async function refreshDraftProgress() {
   } catch (error) {
     if (turn !== draftProgressRequest) return;
     $("draft-area-count").hidden = false;
+    $("areas-final").hidden = true;
     $("areas-unedited").hidden = true;
     language.setMessage($("areas-edited"), "Rancangan di browser gagal dibaca.");
     checkpoints.showError();
@@ -2719,6 +2722,8 @@ function collectDrafts() {
   return draftStore.collect(DATA.maps, ALTERNATIVES, pending);
 }
 window.blueprintBulk.bindDraftJsonDownload($("download-edited-json"), $("edited-json-status"), collectDrafts);
+window.blueprintBulk.bindDraftJsonDownload($("download-final-json"), $("edited-json-status"), collectDrafts,
+  {finalMaps:DATA.maps});
 
 function showDraftCount(entries) {
   const areas = new Set(entries.map(({id}) => id)).size;
