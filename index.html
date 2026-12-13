@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blueprint peta Heroes Lore 4</title>
+  <script src="workspace-route.js"></script>
   <link rel="stylesheet" href="blueprint-checkpoints.css?v=edge-3">
   <link rel="stylesheet" href="blueprint-area-picker.css">
   <style>
@@ -133,6 +134,10 @@
 <body>
   <header>
     <h1>Blueprint peta Heroes Lore 4</h1>
+    <p id="storage-location" class="muted" hidden>
+      <span id="workspace-storage" hidden>Simpanan tersimpan di workspace.</span>
+      <a href="http://127.0.0.1:43157/" id="open-workspace-storage" hidden>Buka Blueprint dengan simpanan workspace</a>
+    </p>
     <p class="muted" id="inventory"></p>
     <label class="language-picker">Bahasa
       <select data-language><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ko">한국어</option></select>
@@ -320,7 +325,7 @@
   <script src="blueprint-png.js"></script>
   <script src="blueprint-zip.js?v=edge-3"></script>
   <script src="blueprint-bulk.js?v=edge-3"></script>
-  <script src="blueprint-drafts.js?v=edge-3"></script>
+  <script src="blueprint-drafts.js?v=workspace-1"></script>
   <script src="blueprint-area-picker.js"></script>
   <script src="blueprint-area-use.js"></script>
   <script>
@@ -390,6 +395,7 @@
         renderCoverageList();
       } catch (error) {
         if (turn !== customizationRequest) return;
+        draftStore.showWorkspaceLink();
         get("draft-area-count").hidden = false;
         get("areas-unedited").hidden = true;
         language.setMessage(get("areas-edited"), "Rancangan di browser gagal dibaca.");

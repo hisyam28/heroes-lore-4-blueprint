@@ -5,8 +5,20 @@ window.blueprintDrafts = (() => {
   const previous = "hl4-blueprint-extension-v2";
   const rotated = "hl4-blueprint-extension-v4";
   const store = "drafts";
+  const disk = window.blueprintDisk;
   const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("hl4-blueprint-drafts") : null;
   let database;
+
+  function showWorkspaceLink() {
+    if (location.protocol !== "file:") return;
+    const link = document.getElementById("open-workspace-storage");
+    if (!link) return;
+    const url = new URL(link.href);
+    url.hash = location.hash || url.hash;
+    link.href = url.href;
+    link.hidden = false;
+    document.getElementById("storage-location").hidden = false;
+  }
 
   function key(id, mode) {
     return mode === "alternative" ? `${current}:alternative:${id}` : `${current}:${id}`;
@@ -86,18 +98,28 @@ window.blueprintDrafts = (() => {
   }
 
   async function load(id, mode) {
+    if (disk) return disk.load(id, mode);
     const db = await openDatabase();
     return (db && await transact(db, "readonly", records => records.get(key(id, mode)))) ?? legacy(id, mode);
   }
 
   async function save(id, mode, content) {
-    const db = await openDatabase();
-    if (db) await transact(db, "readwrite", records => records.put(content, key(id, mode)));
-    else localStorage.setItem(key(id, mode), content);
+    if (disk) {
+      await disk.save(id, mode, content);
+    } else {
+      const db = await openDatabase();
+      if (db) await transact(db, "readwrite", records => records.put(content, key(id, mode)));
+      else localStorage.setItem(key(id, mode), content);
+    }
     changes?.postMessage(key(id, mode));
   }
 
   async function restoreMissing(entries) {
+    if (disk) {
+      const result = await disk.restoreMissing(entries);
+      if (result.restored) changes?.postMessage("restore");
+      return result;
+    }
     const db = await openDatabase();
     if (!db) throw new Error("Blueprint needs IndexedDB to restore a backup");
     let restored = 0;
@@ -151,6 +173,11 @@ window.blueprintDrafts = (() => {
       return JSON.stringify(stored);
     }
 
+    if (disk) {
+      const saved = await disk.update(id, mode, update);
+      if (saved) changes?.postMessage(recordKey);
+      return saved;
+    }
     let revised;
     const db = await openDatabase();
     if (db) {
@@ -172,9 +199,11 @@ window.blueprintDrafts = (() => {
   }
 
   async function collect(maps, alternatives, pending = new Map()) {
-    const db = await openDatabase();
+    const db = disk ? null : await openDatabase();
     const records = new Map();
-    if (db) {
+    if (disk) {
+      for (const entry of await disk.entries()) records.set(key(entry.id, entry.mode), entry.content);
+    } else if (db) {
       await transact(db, "readonly", saved => {
         const request = saved.openCursor();
         request.onsuccess = () => {
@@ -192,7 +221,7 @@ window.blueprintDrafts = (() => {
       for (const mode of ["draft", "alternative"]) {
         const recordKey = key(id, mode);
         let content = pending.get(recordKey) ?? records.get(recordKey);
-        if (content == null) {
+        if (content == null && !disk) {
           try { content = legacy(id, mode); }
           catch (error) { if (!db) throw error; }
         }
@@ -292,6 +321,6 @@ window.blueprintDrafts = (() => {
     };
   }
 
-  return {current, previous, rotated, key, load, save, restoreMissing, setFinal, collect, customized, hasEdits,
+  return {current, previous, rotated, key, load, save, restoreMissing, setFinal, collect, customized, hasEdits, showWorkspaceLink,
     onExternalChange, checkpointPanel};
 })();
