@@ -7,8 +7,9 @@
   <link rel="stylesheet" href="editor.css?v=final-1">
   <link rel="stylesheet" href="blueprint-checkpoints.css?v=edge-3">
   <link rel="stylesheet" href="blueprint-area-picker.css">
-  <script src="blueprint-i18n.js?v=final-1" defer></script>
-  <script src="blueprint-coverage.js" defer></script>
+  <script src="blueprint-i18n.js?v=published-final-1" defer></script>
+  <script src="rekomendasi/final.js" defer></script>
+  <script src="blueprint-coverage.js?v=published-final-1" defer></script>
   <script src="blueprint-alternatives.js" defer></script>
   <script src="editor-data.js" defer></script>
   <script src="blueprint-map-art.js?v=edge-3" defer></script>
@@ -18,7 +19,7 @@
   <script src="blueprint-drafts.js?v=offline-1" defer></script>
   <script src="blueprint-area-picker.js" defer></script>
   <script src="editor-469-scenes.js" defer></script>
-  <script src="editor.js?v=final-1" defer></script>
+  <script src="editor.js?v=published-final-1" defer></script>
 </head>
 <body>
   <header class="page-head">
@@ -256,10 +257,15 @@
         <select id="preview-source"><option value="both">Bandingkan</option><option value="original">Asli</option><option value="draft">Rancangan</option></select>
       </label>
       <label id="preview-design-field" hidden>Pilih rancangan
-        <select id="preview-design"><option value="draft">Rancangan saya</option><option value="alternative">Alternatif perluasan</option></select>
+        <select id="preview-design">
+          <option value="draft">Rancangan saya</option>
+          <option value="alternative">Alternatif perluasan</option>
+          <option value="recommendation">Rekomendasi Final</option>
+        </select>
       </label>
       <button id="preview-edit-alternative" class="primary" type="button" hidden>Edit alternatif</button>
       <button id="preview-alternative-json" type="button" hidden>Unduh alternatif JSON</button>
+      <button id="preview-recommendation-json" type="button" hidden>Unduh JSON rekomendasi Final</button>
       <label class="check"><input id="preview-hatch" type="checkbox"> Arsir tile</label>
       <label class="check"><input id="preview-routes" type="checkbox" checked> Masuk / keluar</label>
       <label class="check"><input id="preview-actors" type="checkbox" checked> NPC / musuh</label>

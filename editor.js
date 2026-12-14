@@ -894,6 +894,8 @@ async function openArea(id, imported, mode = "draft") {
   tileAssets = Object.fromEntries(loadedTiles);
   sprites = Object.fromEntries(loadedSprites);
   alternativeDraft = proposed?.sourceMapSha256 === data.sha256 ? validateDraft(proposed, data) : undefined;
+  const published = coverage.finalDesign(data, id);
+  recommendationDraft = published ? validateDraft(published, data) : undefined;
   $("open-alternative").hidden = !alternativeDraft;
   $("draft-mode-field").hidden = !alternativeDraft;
   draftMode = nextMode;
@@ -1758,7 +1760,9 @@ const captureLayer = makeCanvas(1, 1).getContext("2d", {willReadFrequently:true}
 const deviceDraft = makeCanvas(1, 1).getContext("2d", {willReadFrequently:true});
 let deviceOriginal;
 let deviceDesign;
-let alternativeArt;
+let recommendationDraft;
+let publishedPreviewArt;
+let publishedPreviewDesign;
 let previewDraftHatch;
 let previewHatchDesign;
 let previewPointer;
@@ -2073,17 +2077,22 @@ function drawNpcPoses(ctx, actors, scene, locate, scale, clip) {
 }
 
 function renderPreview() {
-  const useAlternative = Boolean(alternativeDraft && $("preview-design").value === "alternative");
-  const design = useAlternative ? alternativeDraft : draft;
+  const choice = $("preview-design").value;
+  const useAlternative = Boolean(alternativeDraft && choice === "alternative");
+  const useRecommendation = Boolean(recommendationDraft && choice === "recommendation");
+  const design = useRecommendation ? recommendationDraft : useAlternative ? alternativeDraft : draft;
   const padding = design.padding;
   const editingAlternative = draftMode === "alternative";
-  const designLabel = t(useAlternative ? "Alternatif perluasan" : editingAlternative ? "Alternatif editan" : "Rancangan");
+  const designLabel = t(useRecommendation ? "Rekomendasi Final" : useAlternative
+    ? "Alternatif perluasan" : editingAlternative ? "Alternatif editan" : "Rancangan");
   $("preview-design").options[0].textContent = t(editingAlternative ? "Alternatif editan" : "Rancangan saya");
   $("preview-draft-label").textContent = designLabel;
   $("preview-source").options[2].textContent = designLabel;
-  $("preview-draft").setAttribute("aria-label", t(useAlternative ? "Pratinjau alternatif" : "Preview rancangan"));
+  $("preview-draft").setAttribute("aria-label", t(useRecommendation ? "Pratinjau rekomendasi Final"
+    : useAlternative ? "Pratinjau alternatif" : "Preview rancangan"));
   $("preview-edit-alternative").hidden = !useAlternative;
   $("preview-alternative-json").hidden = !useAlternative;
+  $("preview-recommendation-json").hidden = !useRecommendation;
   $("preview-alternative-note").hidden = !(useAlternative && area === "096");
   updateCoverage(design, useAlternative);
   const mode = $("preview-kind").value;
@@ -2177,11 +2186,12 @@ function renderPreview() {
     drawResult(deviceDraft, deviceOriginal, design);
     deviceDesign = design;
   }
-  if (useAlternative && !alternativeArt) {
-    alternativeArt = makeCanvas(1, 1);
-    drawResult(alternativeArt.getContext("2d", {willReadFrequently:true}), original, design);
+  if (design !== draft && publishedPreviewDesign !== design) {
+    publishedPreviewArt ??= makeCanvas(1, 1);
+    drawResult(publishedPreviewArt.getContext("2d", {willReadFrequently:true}), original, design);
+    publishedPreviewDesign = design;
   }
-  const designArt = useAlternative ? alternativeArt : result;
+  const designArt = design === draft ? result : publishedPreviewArt;
   if (previewHatchDesign !== design) {
     previewDraftHatch = undefined;
     previewHatchDesign = design;
@@ -2253,11 +2263,17 @@ function renderPreview() {
   }
 }
 
-function openPreview(mode, preferAlternative = previewDialog.open && $("preview-design").value === "alternative") {
+function openPreview(mode, preferredDesign = previewDialog.open ? $("preview-design").value : "draft") {
   if (!ready) return;
   if (mode) $("preview-kind").value = mode;
-  $("preview-design-field").hidden = !alternativeDraft;
-  $("preview-design").value = preferAlternative && alternativeDraft ? "alternative" : "draft";
+  const picker = $("preview-design");
+  $("preview-design-field").hidden = !alternativeDraft && !recommendationDraft;
+  for (const [value, available] of [["alternative", alternativeDraft], ["recommendation", recommendationDraft]]) {
+    const option = picker.querySelector(`[value="${value}"]`);
+    option.hidden = option.disabled = !available;
+  }
+  picker.value = [...picker.options].some(option => option.value === preferredDesign && !option.disabled)
+    ? preferredDesign : "draft";
   $("preview-area-select").value = area;
   markCustomizedSelection($("preview-area-select"));
   $("preview-title").textContent = t("Pratinjau Area {area}", {area});
@@ -2265,7 +2281,7 @@ function openPreview(mode, preferAlternative = previewDialog.open && $("preview-
     ...data.scenes.map((id) => new Option(id, id)));
   deviceOriginal = undefined;
   deviceDesign = undefined;
-  alternativeArt = undefined;
+  publishedPreviewDesign = undefined;
   previewDraftHatch = undefined;
   previewHatchDesign = undefined;
   const frames = CAPTURE_SCENES[area] || [];
@@ -2277,7 +2293,7 @@ function openPreview(mode, preferAlternative = previewDialog.open && $("preview-
 }
 
 $("open-preview").addEventListener("click", () => openPreview());
-$("open-alternative").addEventListener("click", () => openPreview("device", true));
+$("open-alternative").addEventListener("click", () => openPreview("device", "alternative"));
 $("preview-edit-alternative").addEventListener("click", async () => {
   if (!ready || !alternativeDraft) return;
   previewDialog.close();
@@ -2292,6 +2308,11 @@ $("preview-alternative-json").addEventListener("click", () => {
   if (!alternativeDraft) return;
   const json = JSON.stringify(ALTERNATIVES[area], null, 2);
   download(new Blob([json], {type:"application/json"}), `hl4-area-${area}-alternatif.json`);
+});
+$("preview-recommendation-json").addEventListener("click", () => {
+  const design = coverage.finalDesign(data, area);
+  if (design) download(new Blob([JSON.stringify(design, null, 2) + "\n"], {type:"application/json"}),
+    `hl4-area-${area}-rekomendasi-final.json`);
 });
 $("preview-area-select").addEventListener("change", async () => {
   const id = $("preview-area-select").value;
@@ -2933,7 +2954,7 @@ function openLinkedArea(id) {
       url.searchParams.delete("drafts");
       history.replaceState(null, "", url);
       openDrafts();
-    } else if (["map", "device", "hud", "capture"].includes(mode)) openPreview(mode, params.get("design") === "alternative");
+    } else if (["map", "device", "hud", "capture"].includes(mode)) openPreview(mode, params.get("design"));
     else if (previewDialog.open) openPreview();
   }).catch((error) => status(error.message));
 }
